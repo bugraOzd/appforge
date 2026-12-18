@@ -115,6 +115,45 @@ describe('AppRuntime', () => {
     expect(screen.getByRole('combobox', { name: 'magType' })).toHaveValue('mb')
   })
 
+  it('asks for the missing setting when a widget is not configured yet', async () => {
+    const doc = fixtureDocument()
+    const props: Record<string, Record<string, unknown>> = {
+      filter: { dataset: 'earthquakes', field: '' },
+      table: { dataset: 'earthquakes', columns: [] },
+      chart: { dataset: 'earthquakes', groupBy: { field: '' }, measure: 'count' },
+      detail: { fields: [] },
+    }
+    doc.widgets = doc.widgets.map((widget) => ({ ...widget, props: props[widget.id]! }))
+    render(<AppRuntime document={doc} loader={loader} />)
+
+    for (const title of [
+      'Choose a field to filter by',
+      'Choose columns to show',
+      'Choose a column to group by',
+      'Choose fields to show',
+    ]) {
+      expect(await screen.findByText(title)).toBeInTheDocument()
+    }
+  })
+
+  it('asks for the column to average', async () => {
+    const doc = fixtureDocument()
+    doc.widgets[2]!.props = {
+      dataset: 'earthquakes',
+      groupBy: { field: 'magType' },
+      measure: { avg: '' },
+    }
+    render(<AppRuntime document={doc} loader={loader} />)
+    expect(await screen.findByText('Choose a column to average')).toBeInTheDocument()
+  })
+
+  it('says when the filter leaves the chart without data', async () => {
+    const doc = fixtureDocument()
+    doc.variables[0]!.default = 'nothing-matches'
+    render(<AppRuntime document={doc} loader={loader} />)
+    expect(await screen.findByText('No data for this filter')).toBeInTheDocument()
+  })
+
   it('shows every validation error instead of rendering an invalid document', () => {
     const doc = fixtureDocument()
     doc.widgets[1]!.reads = { filter: 'missing' }

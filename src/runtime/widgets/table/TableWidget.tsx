@@ -3,6 +3,7 @@ import { useMemo, useState, type KeyboardEvent } from 'react'
 import type { Row, VariableValue } from '../../../schema/index.ts'
 import { cellToText, sortRows, type SortDirection } from '../../filter.ts'
 import type { WidgetComponentProps } from '../../widgetTypes.ts'
+import { ConfigureHint } from '../ConfigureHint.tsx'
 import { filterBySlot } from '../filterInput.ts'
 import type { TableProps } from './index.ts'
 
@@ -43,6 +44,8 @@ export function TableWidget({
       write('selectedRow', row)
     }
   }
+
+  if (props.columns.length === 0) return <ConfigureHint title="Choose columns to show" />
 
   return (
     <div className="af-table-scroll">
