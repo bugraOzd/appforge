@@ -8,6 +8,7 @@ interface WidgetDefinition<S extends z.ZodType<Record<string, unknown>>> {
   propsSchema: S
   defaultProps: () => NoInfer<z.output<S>>
   component: ComponentType<WidgetComponentProps<NoInfer<z.output<S>>>>
+  defaultSize: { w: number; h: number }
   reads: Readonly<Record<string, VariableType>>
   writes: Readonly<Record<string, VariableType>>
 }
@@ -30,6 +31,7 @@ export function defineWidget<S extends z.ZodType<Record<string, unknown>>>(
     label: definition.label,
     propsSchema,
     defaultProps: definition.defaultProps,
+    defaultSize: definition.defaultSize,
     reads: definition.reads,
     writes: definition.writes,
     Component,

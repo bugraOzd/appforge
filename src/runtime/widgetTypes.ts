@@ -26,5 +26,7 @@ export type HostedWidgetProps = WidgetComponentProps<Readonly<Record<string, unk
 export interface RegisteredWidget extends WidgetContract {
   label: string
   defaultProps: () => Record<string, unknown>
+  /** Size in grid cells when the widget is added in the editor. */
+  defaultSize: { w: number; h: number }
   Component: ComponentType<HostedWidgetProps>
 }

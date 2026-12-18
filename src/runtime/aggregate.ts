@@ -1,13 +1,22 @@
 import { z } from 'zod'
 import type { Row } from '../schema/index.ts'
 import { cellToText, compareCells } from './filter.ts'
+import { columnProp, propHints } from './propHints.ts'
 
-export const groupBySchema = z.object({
-  field: z.string(),
-  bucket: z.literal('day').optional(),
-})
+export const groupBySchema = z
+  .object({
+    field: columnProp('Column'),
+    bucket: z.literal('day').register(propHints, { label: 'Bucket' }).optional(),
+  })
+  .register(propHints, { label: 'Group by' })
 
-export const measureSchema = z.union([z.literal('count'), z.object({ avg: z.string() }).strict()])
+export const measureSchema = z.union([
+  z.literal('count').register(propHints, { label: 'Count' }),
+  z
+    .object({ avg: columnProp('Column') })
+    .strict()
+    .register(propHints, { label: 'Average' }),
+])
 
 export type GroupBy = z.infer<typeof groupBySchema>
 export type Measure = z.infer<typeof measureSchema>
