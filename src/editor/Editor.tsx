@@ -13,6 +13,7 @@ import { useRef, useState } from 'react'
 import { ProblemList } from '../runtime/ProblemList.tsx'
 import { AppRuntime } from '../runtime/AppRuntime.tsx'
 import { Canvas } from './canvas/Canvas.tsx'
+import { DatasetsPanel } from './datasets/DatasetsPanel.tsx'
 import { FileActions } from './FileActions.tsx'
 import { redo, undo } from './history.ts'
 import { useEditorDispatch, useEditorSelector } from './hooks.ts'
@@ -105,6 +106,7 @@ export function Editor({ startupNotice = null }: EditorProps) {
             <div className="af-sidebar">
               <Palette />
               <VariablesPanel />
+              <DatasetsPanel />
             </div>
             <div className="af-canvas-column">
               <Problems />

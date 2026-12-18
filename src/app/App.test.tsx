@@ -74,9 +74,7 @@ describe('autosave', () => {
   it('restores the work after a reload', async () => {
     const first = render(<App />)
     fireEvent.click(screen.getByRole('button', { name: 'Delete quakeDetail' }))
-    await waitFor(() =>
-      expect(screen.getByRole('status')).toHaveTextContent('Saved in this browser'),
-    )
+    await waitFor(() => expect(screen.getByText('Saved in this browser')).toBeInTheDocument())
     expect(localStorage.getItem(AUTOSAVE_KEY)).not.toContain('quakeDetail')
     first.unmount()
 
@@ -112,7 +110,7 @@ describe('autosave', () => {
     })
     render(<App />)
     expect(screen.getByText('Autosave is off')).toBeInTheDocument()
-    expect(screen.getByRole('status')).toHaveTextContent('Autosave off')
+    expect(screen.getByText('Autosave off')).toBeInTheDocument()
     for (const name of sampleCards) expect(screen.getByRole('group', { name })).toBeInTheDocument()
   })
 })

@@ -225,3 +225,38 @@
 .af-startup-notice > .bp6-button {
   float: right;
 }
+
+.af-dataset {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+}
+
+.af-dataset legend {
+  margin-bottom: 6px;
+  font-size: 0.8125rem;
+}
+
+.af-dataset .bp6-form-group {
+  margin: 8px 0 0;
+}
+
+.af-dataset-query {
+  font-family: var(--bp-typography-family-mono, monospace);
+  font-size: 0.75rem;
+}
+
+.af-dataset-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+  font-size: 0.8125rem;
+  color: #5f6b7c;
+}
+
+.af-dataset-error {
+  color: #ac2f33;
+  overflow-wrap: anywhere;
+}

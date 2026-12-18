@@ -9,6 +9,7 @@ import {
   CURRENT_VERSION,
   type AppDocument,
   type Dataset,
+  type DatasetSource,
   type LayoutItem,
   type VariableType,
   type Widget,
@@ -186,6 +187,10 @@ const documentSlice = createSlice({
         }
       }
     },
+    datasetSourceChanged: (state, action: PayloadAction<{ id: string; source: DatasetSource }>) => {
+      const dataset = state.datasets.find((candidate) => candidate.id === action.payload.id)
+      if (dataset) dataset.source = action.payload.source
+    },
     documentReplaced: (_state, action: PayloadAction<AppDocument>) => ({
       ...action.payload,
       layout: compactLayout(action.payload.layout),
@@ -206,6 +211,7 @@ export const {
   slotBound,
   variableDeleted,
   documentReplaced,
+  datasetSourceChanged,
 } = documentSlice.actions
 
 export type EditorMode = 'edit' | 'preview'
