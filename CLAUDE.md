@@ -34,6 +34,7 @@ Keep this section in sync with `package.json`.
 npm run dev           # start the dev server
 npm run build         # type check (tsc -b) and production build
 npm run preview       # serve the production build
+npm run server        # start the local GraphQL server (port 4000)
 npm test              # run tests once (Vitest)
 npm run test:watch    # run tests in watch mode
 npm run lint          # ESLint
@@ -41,6 +42,7 @@ npm run typecheck     # type check (tsc -b)
 npm run format        # format with Prettier
 npm run format:check  # check formatting (runs in CI)
 npm run fetch-data    # refresh public/data/earthquakes.csv from USGS
+npm run bench         # measure the table with 50,000 rows in Chrome (needs Google Chrome)
 ```
 
 ## Definition of done (for any task)
