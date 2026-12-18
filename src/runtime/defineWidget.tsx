@@ -11,6 +11,7 @@ interface WidgetDefinition<S extends z.ZodType<Record<string, unknown>>> {
   defaultSize: { w: number; h: number }
   reads: Readonly<Record<string, VariableType>>
   writes: Readonly<Record<string, VariableType>>
+  suggestVariableName?: (slot: string, props: NoInfer<z.output<S>>) => string | undefined
 }
 
 /**
@@ -35,5 +36,11 @@ export function defineWidget<S extends z.ZodType<Record<string, unknown>>>(
     reads: definition.reads,
     writes: definition.writes,
     Component,
+    ...(definition.suggestVariableName && {
+      suggestVariableName: (slot: string, raw: Readonly<Record<string, unknown>>) => {
+        const parsed = propsSchema.safeParse(raw)
+        return parsed.success ? definition.suggestVariableName?.(slot, parsed.data) : undefined
+      },
+    }),
   }
 }

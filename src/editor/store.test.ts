@@ -5,6 +5,13 @@ import { validateDocument, type AppDocument } from '../schema/index.ts'
 import {
   addWidget,
   createEditorStore,
+  documentReplaced,
+  emptyDocument,
+  slotBound,
+  suggestVariableName,
+  variableCreated,
+  variableDeleted,
+  variableNameProblem,
   layoutChanged,
   modeChanged,
   nextWidgetId,
@@ -13,7 +20,7 @@ import {
   widgetSelected,
 } from './store.ts'
 
-const emptyDocument: AppDocument = {
+const emptyFixture: AppDocument = {
   version: 1,
   datasets: [{ id: 'earthquakes', source: '/data/earthquakes.csv' }],
   variables: [],
@@ -33,7 +40,7 @@ describe('editor store', () => {
   })
 
   it('adds widgets with unique ids, default size and the first dataset, and selects them', () => {
-    const store = createEditorStore(emptyDocument)
+    const store = createEditorStore(emptyFixture)
     const first = store.dispatch(addWidget('table'))
     const second = store.dispatch(addWidget('table'))
     const { document, editor } = store.getState()
@@ -53,20 +60,20 @@ describe('editor store', () => {
   })
 
   it('places a dropped widget at its cell, compacted upward', () => {
-    const store = createEditorStore(emptyDocument)
+    const store = createEditorStore(emptyFixture)
     store.dispatch(addWidget('filter', { x: 4, y: 10 }))
     expect(store.getState().document.layout).toEqual([{ i: 'filter1', x: 4, y: 0, w: 3, h: 2 }])
   })
 
   it('skips ids already in use', () => {
     expect(nextWidgetId(fixtureDocument(), 'detail')).toBe('detail1')
-    const store = createEditorStore(emptyDocument)
+    const store = createEditorStore(emptyFixture)
     store.dispatch(addWidget('detail'))
     expect(nextWidgetId(store.getState().document, 'detail')).toBe('detail2')
   })
 
   it('ignores unknown widget types', () => {
-    const store = createEditorStore(emptyDocument)
+    const store = createEditorStore(emptyFixture)
     store.dispatch(addWidget('map'))
     expect(store.getState().document.widgets).toEqual([])
   })
@@ -129,5 +136,101 @@ describe('editor store', () => {
     const store = createEditorStore(fixtureDocument())
     store.dispatch(modeChanged('preview'))
     expect(store.getState().editor.mode).toBe('preview')
+  })
+
+  it('creates a variable and binds it to a slot in one action', () => {
+    const store = createEditorStore(emptyDocument(fixtureDocument().datasets))
+    store.dispatch(addWidget('filter'))
+    store.dispatch(
+      variableCreated({
+        id: 'magType',
+        type: 'string',
+        bindTo: { widgetId: 'filter1', kind: 'writes', slot: 'value' },
+      }),
+    )
+    const { document } = store.getState()
+    expect(document.variables).toEqual([{ id: 'magType', type: 'string', default: null }])
+    expect(document.widgets[0]?.writes).toEqual({ value: 'magType' })
+    expectValid(document)
+  })
+
+  it('ignores a variable whose name is taken', () => {
+    const store = createEditorStore(fixtureDocument())
+    store.dispatch(variableCreated({ id: 'magType', type: 'row' }))
+    expect(store.getState().document.variables).toEqual(fixtureDocument().variables)
+  })
+
+  it('binds and disconnects slots, dropping empty binding maps', () => {
+    const store = createEditorStore(fixtureDocument())
+    store.dispatch(slotBound({ widgetId: 'detail', kind: 'reads', slot: 'row', variableId: null }))
+    expect(store.getState().document.widgets.find((w) => w.id === 'detail')).not.toHaveProperty(
+      'reads',
+    )
+    store.dispatch(
+      slotBound({ widgetId: 'detail', kind: 'reads', slot: 'row', variableId: 'selectedQuake' }),
+    )
+    expect(store.getState().document.widgets.find((w) => w.id === 'detail')?.reads).toEqual({
+      row: 'selectedQuake',
+    })
+  })
+
+  it('deletes a variable together with every binding to it', () => {
+    const store = createEditorStore(fixtureDocument())
+    store.dispatch(variableDeleted('magType'))
+    const { document } = store.getState()
+    expect(document.variables.map((variable) => variable.id)).toEqual(['selectedQuake'])
+    const byId = Object.fromEntries(document.widgets.map((widget) => [widget.id, widget]))
+    expect(byId.filter).not.toHaveProperty('writes')
+    expect(byId.chart).not.toHaveProperty('reads')
+    expect(byId.table?.reads).toBeUndefined()
+    expect(byId.table?.writes).toEqual({ selectedRow: 'selectedQuake' })
+    expectValid(document)
+  })
+
+  it('replaces the document and clears the selection', () => {
+    const store = createEditorStore(fixtureDocument())
+    store.dispatch(widgetSelected('table'))
+    store.dispatch(documentReplaced(emptyDocument(fixtureDocument().datasets)))
+    expect(store.getState().document).toEqual({
+      version: 1,
+      datasets: [{ id: 'earthquakes', source: '/data/earthquakes.csv' }],
+      variables: [],
+      layout: [],
+      widgets: [],
+    })
+    expect(store.getState().editor.selectedWidgetId).toBeNull()
+  })
+})
+
+describe('variable names', () => {
+  const widget = (type: string, props: Record<string, unknown>) => ({ id: 'w', type, props })
+
+  it('suggests the filter field for a filter value, then the slot name', () => {
+    const empty = emptyDocument([])
+    expect(
+      suggestVariableName(empty, widget('filter', { dataset: 'd', field: 'magType' }), 'value'),
+    ).toBe('magType')
+    expect(suggestVariableName(empty, widget('filter', { dataset: 'd', field: '' }), 'value')).toBe(
+      'value',
+    )
+    expect(
+      suggestVariableName(empty, widget('table', { dataset: 'd', columns: [] }), 'selectedRow'),
+    ).toBe('selectedRow')
+  })
+
+  it('adds a number when the suggestion is taken', () => {
+    const document = fixtureDocument()
+    expect(
+      suggestVariableName(document, widget('filter', { dataset: 'd', field: 'magType' }), 'value'),
+    ).toBe('magType2')
+  })
+
+  it('explains why a name cannot be used', () => {
+    const document = fixtureDocument()
+    expect(variableNameProblem(document, '  ')).toBe('Enter a name.')
+    expect(variableNameProblem(document, ' magType ')).toBe(
+      'A variable called "magType" already exists.',
+    )
+    expect(variableNameProblem(document, 'depthBand')).toBeNull()
   })
 })

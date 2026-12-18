@@ -15,4 +15,8 @@ export const filterWidget = defineWidget({
   component: FilterWidget,
   reads: {},
   writes: { value: 'string' },
+  // Tables and charts compare the column named like the filter variable, so
+  // naming the variable after the filtered field makes them match by default.
+  suggestVariableName: (slot, props) =>
+    slot === 'value' && props.field !== '' ? props.field : undefined,
 })

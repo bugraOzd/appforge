@@ -29,4 +29,12 @@ export interface RegisteredWidget extends WidgetContract {
   /** Size in grid cells when the widget is added in the editor. */
   defaultSize: { w: number; h: number }
   Component: ComponentType<HostedWidgetProps>
+  /**
+   * Proposes a name when the editor creates a variable for one of this
+   * widget's slots. Returns undefined to let the editor choose.
+   */
+  suggestVariableName?: (
+    slot: string,
+    props: Readonly<Record<string, unknown>>,
+  ) => string | undefined
 }
