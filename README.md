@@ -6,7 +6,15 @@ The editor produces one versioned JSON document. A separate runtime renders the 
 
 ## Status
 
-**Phase 0 (foundation) only.** The repository has the project scaffold, tooling, CI and the sample dataset. The editor, runtime and widgets do not exist yet. See [`SPEC.md`](SPEC.md) for the scope and phase plan.
+**Phase 1 (schema and runtime) done.** What exists today:
+
+- A versioned app document defined with zod in `src/schema`, with `migrate` and validation that reports every structural and reference error (dangling datasets, variables and layout entries, duplicate ids, unknown slots, slot and variable type mismatches).
+- A runtime in `src/runtime` that renders a document on a 12-column grid, with its own Redux Toolkit store for variables and datasets.
+- Four minimal widgets registered in `src/runtime/registry.ts`: Filter, Table (sortable, click or keyboard row selection), bar Chart and Detail.
+- A CSV dataset loader in `src/data`.
+- A hard-coded sample document (`src/app/sampleDocument.ts`): a magType filter drives the table and the per-day chart, and the selected table row fills the detail panel.
+
+There is no editor yet. Building apps in the browser, undo and redo, import and export, and autosave come in later phases. See [`SPEC.md`](SPEC.md) for the scope and phase plan.
 
 ## Getting started
 

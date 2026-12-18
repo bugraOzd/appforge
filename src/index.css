@@ -6,7 +6,7 @@
     Roboto,
     sans-serif;
   line-height: 1.5;
-  color-scheme: light dark;
+  color-scheme: light;
 }
 
 body {
@@ -14,5 +14,17 @@ body {
 }
 
 .app-shell {
-  padding: 2rem;
+  padding: 1.5rem;
+}
+
+.app-header {
+  margin-bottom: 1rem;
+}
+
+.app-header h1 {
+  margin: 0;
+}
+
+.app-header p {
+  margin: 0.25rem 0 0;
 }

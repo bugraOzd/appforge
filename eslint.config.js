@@ -20,6 +20,48 @@ export default defineConfig([
       globals: globals.browser,
     },
   },
+  // Architecture boundaries (SPEC section 3): the schema is the shared
+  // contract and depends on nothing else; the runtime never imports the editor.
+  {
+    files: ['src/schema/**/*.{ts,tsx}'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              group: [
+                '**/editor/**',
+                '**/runtime/**',
+                '**/data/**',
+                '**/app/**',
+                'react',
+                'react-*',
+              ],
+              message:
+                'src/schema is the shared contract and must not depend on other layers or React.',
+            },
+          ],
+        },
+      ],
+    },
+  },
+  {
+    files: ['src/runtime/**/*.{ts,tsx}', 'src/data/**/*.{ts,tsx}'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              group: ['**/editor/**', '**/app/**'],
+              message: 'The runtime and data layer must not import the editor or the app shell.',
+            },
+          ],
+        },
+      ],
+    },
+  },
   {
     files: ['**/*.{js,mjs}'],
     extends: [js.configs.recommended],
