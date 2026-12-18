@@ -6,7 +6,7 @@ The editor produces one versioned JSON document. A separate runtime renders the 
 
 ## Status
 
-**Phase 3 (bindings and chart) done.** What exists today:
+**Phase 4 (history and persistence) done.** What exists today:
 
 - A versioned app document defined with zod in `src/schema`, with `migrate` and validation that reports every structural and reference error (dangling datasets, variables and layout entries, duplicate ids, unknown slots, slot and variable type mismatches) as a plain-language sentence naming the widget it is about.
 - A runtime in `src/runtime` that renders a document on a 12-column grid, with its own Redux Toolkit store for variables and datasets.
@@ -20,10 +20,13 @@ The editor produces one versioned JSON document. A separate runtime renders the 
   - a variables list showing where each variable is used;
   - a list of validation problems above the canvas that links to the widget each one is about;
   - a New app action that starts from an empty canvas (the sample dataset stays available);
+  - undo and redo (buttons, Ctrl/Cmd+Z and Ctrl/Cmd+Shift+Z), where quick edits to one widget's settings count as one step;
+  - JSON export and import; an imported file is validated, and a file with problems is listed in plain language instead of being loaded;
+  - autosave to the browser's `localStorage`. A reload restores the work. If the saved data cannot be read, the sample app opens with an explanation, and the unreadable data is kept under a separate key;
   - a Preview mode that renders the current document with the runtime.
-- The editor opens with a sample earthquake explorer (`src/app/sampleDocument.ts`): a magType filter drives the table and the per-day chart, and the selected table row fills the detail panel. The same app can be built from New app using only the UI; an automated test does exactly that.
+- On the first visit the editor opens a sample earthquake explorer (`src/app/sampleDocument.ts`): a magType filter drives the table and the per-day chart, and the selected table row fills the detail panel. The same app can be built from New app using only the UI; an automated test does exactly that.
 
-Not built yet: undo and redo, import and export, and autosave. Edits are lost on reload. See [`SPEC.md`](SPEC.md) for the scope and phase plan.
+Not built yet: the GraphQL data source and table virtualization (Phase 5), and the polish phase (demo, accessibility pass, GitHub Pages deployment). Work is saved only in the current browser. See [`SPEC.md`](SPEC.md) for the scope and phase plan.
 
 ## Getting started
 
