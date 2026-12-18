@@ -1,8 +1,21 @@
-import { configureStore, createSlice, type PayloadAction } from '@reduxjs/toolkit'
+import {
+  configureStore,
+  createSlice,
+  type PayloadAction,
+  type UnknownAction,
+} from '@reduxjs/toolkit'
 import { z } from 'zod'
 import type { AppDocument, Dataset, LayoutItem, VariableType, Widget } from '../schema/index.ts'
 import { propHints } from '../runtime/propHints.ts'
 import { registry } from '../runtime/registry.ts'
+import {
+  initialHistory,
+  recordChange,
+  redo,
+  undo,
+  type HistoryState,
+  type MergeMeta,
+} from './history.ts'
 import { bottomOf, compactLayout } from './layout.ts'
 
 export interface WidgetAddedPayload {
@@ -90,8 +103,8 @@ function withDefaultDataset(
 
 const documentSlice = createSlice({
   name: 'document',
-  // Replaced by createEditorStore's preloaded state.
-  initialState: null as unknown as AppDocument,
+  // createEditorStore always passes the real document in.
+  initialState: emptyDocument([]),
   reducers: {
     widgetAdded: (state, action: PayloadAction<WidgetAddedPayload>) => {
       const { id, type, x, y } = action.payload
@@ -120,12 +133,19 @@ const documentSlice = createSlice({
         }),
       )
     },
-    widgetPropsChanged: (
-      state,
-      action: PayloadAction<{ id: string; props: Record<string, unknown> }>,
-    ) => {
-      const widget = state.widgets.find((candidate) => candidate.id === action.payload.id)
-      if (widget) widget.props = action.payload.props
+    widgetPropsChanged: {
+      reducer: (
+        state,
+        action: PayloadAction<{ id: string; props: Record<string, unknown> }, string, MergeMeta>,
+      ) => {
+        const widget = state.widgets.find((candidate) => candidate.id === action.payload.id)
+        if (widget) widget.props = action.payload.props
+      },
+      // Settings edits of one widget in quick succession (typing) undo as one step.
+      prepare: (payload: { id: string; props: Record<string, unknown> }) => ({
+        payload,
+        meta: { mergeKey: `props:${payload.id}`, at: Date.now() },
+      }),
     },
     variableCreated: (
       state,
@@ -209,18 +229,82 @@ const editorSlice = createSlice({
 
 export const { widgetSelected, modeChanged } = editorSlice.actions
 
+export interface EditorState {
+  /** The document being edited: the present of the undo history. */
+  document: AppDocument
+  editor: EditorUiState
+  history: HistoryState
+}
+
+/**
+ * Runs the slices and keeps the undo history. Every change to the document
+ * pushes the previous document onto the history, so all document actions are
+ * undoable without each reducer knowing about it.
+ */
+function editorReducer(state: EditorState, action: UnknownAction): EditorState {
+  const editor = editorSlice.reducer(state.editor, action)
+  let { document, history } = state
+
+  if (undo.match(action)) {
+    const previous = history.past.at(-1)
+    if (previous) {
+      history = {
+        past: history.past.slice(0, -1),
+        future: [document, ...history.future],
+        lastMerge: null,
+      }
+      document = previous
+    }
+  } else if (redo.match(action)) {
+    const [next, ...rest] = history.future
+    if (next) {
+      history = { past: [...history.past, document], future: rest, lastMerge: null }
+      document = next
+    }
+  } else {
+    document = documentSlice.reducer(document, action)
+    // Some reducers rebuild arrays (filtering, compacting the layout) even when
+    // nothing ends up different. Keep the old document then, so no empty undo
+    // step is recorded. The document is plain JSON, so comparing its JSON is exact.
+    if (
+      document !== state.document &&
+      JSON.stringify(document) === JSON.stringify(state.document)
+    ) {
+      document = state.document
+    }
+    if (document !== state.document) {
+      const merge = widgetPropsChanged.match(action) ? action.meta : undefined
+      history = recordChange(history, state.document, merge)
+    }
+  }
+
+  // A selected widget can disappear through undo or redo; drop the selection then.
+  const selected = editor.selectedWidgetId
+  const selection =
+    selected !== null && !document.widgets.some((widget) => widget.id === selected)
+      ? { ...editor, selectedWidgetId: null }
+      : editor
+
+  if (document === state.document && selection === state.editor && history === state.history) {
+    return state
+  }
+  return { document, editor: selection, history }
+}
+
 export function createEditorStore(initialDocument: AppDocument) {
+  const preloadedState: EditorState = {
+    document: { ...initialDocument, layout: compactLayout(initialDocument.layout) },
+    editor: { selectedWidgetId: null, mode: 'edit' },
+    history: initialHistory,
+  }
   return configureStore({
-    reducer: { document: documentSlice.reducer, editor: editorSlice.reducer },
-    preloadedState: {
-      document: { ...initialDocument, layout: compactLayout(initialDocument.layout) },
-      editor: { selectedWidgetId: null, mode: 'edit' as EditorMode },
-    },
+    reducer: (state: EditorState | undefined, action: UnknownAction) =>
+      editorReducer(state ?? preloadedState, action),
+    preloadedState,
   })
 }
 
 export type EditorStore = ReturnType<typeof createEditorStore>
-export type EditorState = ReturnType<EditorStore['getState']>
 export type EditorDispatch = EditorStore['dispatch']
 
 /** Adds a widget with the next free id for its type and selects it. */
