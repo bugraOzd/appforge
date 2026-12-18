@@ -4,6 +4,7 @@ import { GRID_COLUMNS, GRID_GAP, ROW_HEIGHT } from '../../runtime/grid.ts'
 import { registry } from '../../runtime/registry.ts'
 import { useEditorDispatch, useEditorSelector } from '../hooks.ts'
 import { usePaletteDrag } from '../paletteDrag.ts'
+import { useDocumentProblems } from '../problems.ts'
 import { addWidget, layoutChanged, widgetDeleted, widgetSelected } from '../store.ts'
 import { WidgetCard } from './WidgetCard.tsx'
 
@@ -29,6 +30,7 @@ export function Canvas() {
   const selectedId = useEditorSelector((state) => state.editor.selectedWidgetId)
   const draggedTypeRef = usePaletteDrag()
   const { width, containerRef, mounted } = useContainerWidth()
+  const problems = useDocumentProblems()
 
   // Called once when a move or resize ends, not on every pixel.
   const commitLayout: EventCallback = (next: Layout) => {
@@ -82,6 +84,9 @@ export function Canvas() {
                   widget={widget}
                   definition={definition}
                   selected={widget.id === selectedId}
+                  problems={problems
+                    .filter((problem) => problem.widgetId === widget.id)
+                    .map((problem) => problem.message)}
                   onSelect={() => dispatch(widgetSelected(widget.id))}
                   onDelete={() => dispatch(widgetDeleted(widget.id))}
                 />

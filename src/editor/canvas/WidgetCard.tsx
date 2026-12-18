@@ -1,5 +1,5 @@
-import { Button } from '@blueprintjs/core'
-import { useMemo, type KeyboardEvent } from 'react'
+import { Button, Icon } from '@blueprintjs/core'
+import { useId, useMemo, type KeyboardEvent } from 'react'
 import type { Widget } from '../../schema/index.ts'
 import type { RegisteredWidget } from '../../runtime/widgetTypes.ts'
 import { describeProps } from '../properties/describeProps.ts'
@@ -9,12 +9,22 @@ interface WidgetCardProps {
   widget: Widget
   definition: RegisteredWidget
   selected: boolean
+  /** Validation problems of this widget, in plain language. */
+  problems: readonly string[]
   onSelect: () => void
   onDelete: () => void
 }
 
 /** A widget's placeholder on the canvas: its type, id and a summary of its settings. */
-export function WidgetCard({ widget, definition, selected, onSelect, onDelete }: WidgetCardProps) {
+export function WidgetCard({
+  widget,
+  definition,
+  selected,
+  problems,
+  onSelect,
+  onDelete,
+}: WidgetCardProps) {
+  const problemsId = useId()
   const lines = useMemo(
     () => summarizeWidget(widget, describeProps(definition.propsSchema)),
     [widget, definition],
@@ -37,11 +47,15 @@ export function WidgetCard({ widget, definition, selected, onSelect, onDelete }:
       role="group"
       aria-label={`${definition.label} ${widget.id}`}
       aria-current={selected ? 'true' : undefined}
+      aria-describedby={problems.length > 0 ? problemsId : undefined}
       tabIndex={0}
       onClick={onSelect}
       onKeyDown={handleKeyDown}
     >
       <header className="af-card-header">
+        {problems.length > 0 ? (
+          <Icon icon="warning-sign" intent="warning" title="This widget has problems" />
+        ) : null}
         <strong>{definition.label}</strong>
         <code>{widget.id}</code>
         <Button
@@ -56,6 +70,11 @@ export function WidgetCard({ widget, definition, selected, onSelect, onDelete }:
           }}
         />
       </header>
+      {problems.length > 0 ? (
+        <span id={problemsId} className="af-visually-hidden">
+          {problems.join(' ')}
+        </span>
+      ) : null}
       <ul className="af-card-summary">
         {lines.map((line) => (
           <li key={line}>{line}</li>

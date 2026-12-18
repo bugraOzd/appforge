@@ -52,4 +52,37 @@ describe('Editor', () => {
     await screen.findByRole('table')
     expect(screen.queryByText('Nothing selected')).not.toBeInTheDocument()
   })
+
+  it('starts a new app after asking, keeping the datasets', async () => {
+    const { store } = renderWithEditor(<Editor />)
+    fireEvent.click(screen.getByRole('button', { name: 'New app' }))
+    expect(await screen.findByText('Start a new app?')).toBeInTheDocument()
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+    expect(store.getState().document.widgets).toHaveLength(4)
+
+    fireEvent.click(screen.getByRole('button', { name: 'New app' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Start new app' }))
+    expect(store.getState().document.widgets).toEqual([])
+    expect(store.getState().document.variables).toEqual([])
+    expect(store.getState().document.datasets).toHaveLength(1)
+    expect(screen.getByText(/Drag a widget here/)).toBeInTheDocument()
+  })
+
+  it('lists problems in plain language and selects the widget they are about', async () => {
+    const { store } = renderWithEditor(<Editor />)
+    fireEvent.click(screen.getByRole('group', { name: 'Filter filter' }))
+    fireEvent.change(screen.getByRole('combobox', { name: 'Dataset' }), { target: { value: '' } })
+    fireEvent.click(screen.getByRole('region', { name: 'Canvas' }))
+    expect(store.getState().editor.selectedWidgetId).toBeNull()
+
+    expect(screen.getByText('1 problem in this app')).toBeInTheDocument()
+    expect(screen.getByRole('group', { name: 'Filter filter' })).toHaveAccessibleDescription(
+      'Filter "filter": no dataset is chosen.',
+    )
+    fireEvent.click(screen.getByRole('button', { name: 'Filter "filter": no dataset is chosen.' }))
+    expect(store.getState().editor.selectedWidgetId).toBe('filter')
+
+    switchTo('Preview')
+    expect(screen.getByText('This app document has problems')).toBeInTheDocument()
+  })
 })

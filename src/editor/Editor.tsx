@@ -1,13 +1,24 @@
-import { Navbar, NavbarGroup, NavbarHeading, SegmentedControl } from '@blueprintjs/core'
-import { useRef } from 'react'
+import {
+  Alert,
+  Button,
+  Callout,
+  Navbar,
+  NavbarGroup,
+  NavbarHeading,
+  SegmentedControl,
+} from '@blueprintjs/core'
+import { useRef, useState } from 'react'
+import { ProblemList } from '../runtime/ProblemList.tsx'
 import { AppRuntime } from '../runtime/AppRuntime.tsx'
 import { Canvas } from './canvas/Canvas.tsx'
 import { useEditorDispatch, useEditorSelector } from './hooks.ts'
 import { PaletteDragContext } from './paletteDrag.ts'
+import { useDocumentProblems } from './problems.ts'
 import { Palette } from './palette/Palette.tsx'
 import { PropertyPanel } from './properties/PropertyPanel.tsx'
 import { useEditorServices } from './services.ts'
-import { modeChanged } from './store.ts'
+import { documentReplaced, emptyDocument, modeChanged, widgetSelected } from './store.ts'
+import { VariablesPanel } from './variables/VariablesPanel.tsx'
 import './editor.css'
 
 const modes = [
@@ -22,6 +33,7 @@ export function Editor() {
   const document = useEditorSelector((state) => state.document)
   const { loader } = useEditorServices()
   const draggedTypeRef = useRef<string | null>(null)
+  const [confirmingNew, setConfirmingNew] = useState(false)
 
   return (
     <div className="af-editor">
@@ -32,6 +44,13 @@ export function Editor() {
           </NavbarHeading>
         </NavbarGroup>
         <NavbarGroup align="end">
+          <Button
+            className="af-new-app"
+            variant="minimal"
+            icon="document"
+            text="New app"
+            onClick={() => setConfirmingNew(true)}
+          />
           <SegmentedControl
             options={[...modes]}
             value={mode}
@@ -44,8 +63,14 @@ export function Editor() {
       {mode === 'edit' ? (
         <PaletteDragContext value={draggedTypeRef}>
           <div className="af-editor-body">
-            <Palette />
-            <Canvas />
+            <div className="af-sidebar">
+              <Palette />
+              <VariablesPanel />
+            </div>
+            <div className="af-canvas-column">
+              <Problems />
+              <Canvas />
+            </div>
             <PropertyPanel />
           </div>
         </PaletteDragContext>
@@ -56,6 +81,43 @@ export function Editor() {
           <AppRuntime document={document} loader={loader} />
         </main>
       )}
+      <Alert
+        isOpen={confirmingNew}
+        intent="danger"
+        icon="document"
+        confirmButtonText="Start new app"
+        cancelButtonText="Cancel"
+        canEscapeKeyCancel
+        onConfirm={() => {
+          dispatch(documentReplaced(emptyDocument(document.datasets)))
+          dispatch(modeChanged('edit'))
+          setConfirmingNew(false)
+        }}
+        onCancel={() => setConfirmingNew(false)}
+      >
+        <p>
+          <strong>Start a new app?</strong>
+        </p>
+        <p>This removes all widgets and variables. You can't undo this yet.</p>
+      </Alert>
     </div>
+  )
+}
+
+/** Plain-language problems in the document; each links to the widget it is about. */
+function Problems() {
+  const dispatch = useEditorDispatch()
+  const problems = useDocumentProblems()
+  if (problems.length === 0) return null
+  return (
+    <Callout
+      intent="warning"
+      className="af-problems-callout"
+      title={
+        problems.length === 1 ? '1 problem in this app' : `${problems.length} problems in this app`
+      }
+    >
+      <ProblemList problems={problems} onSelectWidget={(id) => dispatch(widgetSelected(id))} />
+    </Callout>
   )
 }
