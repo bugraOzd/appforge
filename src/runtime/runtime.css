@@ -1,0 +1,97 @@
+.af-grid {
+  display: grid;
+}
+
+.af-widget {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+  padding: 12px;
+}
+
+.af-table-scroll {
+  overflow: auto;
+  min-height: 0;
+}
+
+.af-table {
+  width: 100%;
+}
+
+.af-table thead th {
+  position: sticky;
+  top: 0;
+  background: var(--af-surface, #fff);
+}
+
+.af-sort-button {
+  font: inherit;
+  font-weight: 600;
+  color: inherit;
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.af-table tbody tr {
+  cursor: pointer;
+}
+
+.af-table tbody tr:focus-visible {
+  outline: 2px solid #2d72d2;
+  outline-offset: -2px;
+}
+
+.af-table tbody tr.af-row-selected td {
+  background: rgb(45 114 210 / 20%);
+}
+
+.af-chart {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  margin: 0;
+}
+
+.af-chart-caption {
+  font-weight: 600;
+  margin-bottom: 8px;
+}
+
+.af-chart-body {
+  flex: 1;
+  min-height: 0;
+}
+
+.af-detail {
+  margin: 0;
+}
+
+.af-detail-item {
+  display: grid;
+  grid-template-columns: minmax(6rem, auto) 1fr;
+  gap: 8px;
+  padding: 4px 0;
+}
+
+.af-detail-item dt {
+  font-weight: 600;
+}
+
+.af-detail-item dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.af-visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

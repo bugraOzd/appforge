@@ -3,14 +3,11 @@ import type { Row } from '../schema/index.ts'
 import { cellToText, compareCells } from './filter.ts'
 
 export const groupBySchema = z.object({
-  field: z.string().min(1),
+  field: z.string(),
   bucket: z.literal('day').optional(),
 })
 
-export const measureSchema = z.union([
-  z.literal('count'),
-  z.object({ avg: z.string().min(1) }).strict(),
-])
+export const measureSchema = z.union([z.literal('count'), z.object({ avg: z.string() }).strict()])
 
 export type GroupBy = z.infer<typeof groupBySchema>
 export type Measure = z.infer<typeof measureSchema>

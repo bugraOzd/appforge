@@ -1,0 +1,37 @@
+import { useMemo, type ComponentType } from 'react'
+import type { z } from 'zod'
+import type { VariableType } from '../schema/index.ts'
+import type { HostedWidgetProps, RegisteredWidget, WidgetComponentProps } from './widgetTypes.ts'
+
+interface WidgetDefinition<S extends z.ZodType<Record<string, unknown>>> {
+  label: string
+  propsSchema: S
+  defaultProps: () => NoInfer<z.output<S>>
+  component: ComponentType<WidgetComponentProps<NoInfer<z.output<S>>>>
+  reads: Readonly<Record<string, VariableType>>
+  writes: Readonly<Record<string, VariableType>>
+}
+
+/**
+ * Turns a typed widget definition into a registry entry. The returned
+ * component parses the raw document props with the widget's own schema, so
+ * the widget always receives typed, validated props.
+ */
+export function defineWidget<S extends z.ZodType<Record<string, unknown>>>(
+  definition: WidgetDefinition<S>,
+): RegisteredWidget {
+  const { component: Widget, propsSchema } = definition
+  function Component({ props, ...rest }: HostedWidgetProps) {
+    const parsed = useMemo(() => propsSchema.parse(props), [props])
+    return <Widget {...rest} props={parsed} />
+  }
+  Component.displayName = `Widget(${definition.label})`
+  return {
+    label: definition.label,
+    propsSchema,
+    defaultProps: definition.defaultProps,
+    reads: definition.reads,
+    writes: definition.writes,
+    Component,
+  }
+}
