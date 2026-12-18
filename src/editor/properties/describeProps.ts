@@ -1,0 +1,156 @@
+import { z } from 'zod'
+import { propHints } from '../../runtime/propHints.ts'
+
+interface FieldBase {
+  key: string
+  label: string
+  optional: boolean
+}
+
+export interface ChoiceOption {
+  value: string
+  label: string
+}
+
+export interface Variant {
+  label: string
+  /** Used to tell which variant a value belongs to. */
+  schema: z.ZodType
+  /** Fields of an object variant; empty for a literal variant. */
+  fields: PropField[]
+  /** The value of a literal variant. */
+  literal?: string
+}
+
+/** One editable field of a widget's props, derived from its zod schema. */
+export type PropField =
+  | (FieldBase & { kind: 'text' | 'dataset' | 'column' | 'columns' })
+  | (FieldBase & { kind: 'choice'; options: ChoiceOption[] })
+  | (FieldBase & { kind: 'group'; fields: PropField[] })
+  | (FieldBase & { kind: 'variant'; variants: Variant[] })
+
+/** `filterField` -> `Filter field`. */
+export function humanize(key: string): string {
+  const words = key.replace(/([a-z0-9])([A-Z])/g, '$1 $2').toLowerCase()
+  return words.charAt(0).toUpperCase() + words.slice(1)
+}
+
+function literalValues(schema: z.ZodType): string[] | null {
+  if (schema instanceof z.ZodLiteral) {
+    const values = [...schema.values]
+    return values.every((value) => typeof value === 'string') ? (values as string[]) : null
+  }
+  if (schema instanceof z.ZodEnum) return schema.options.map(String)
+  return null
+}
+
+function describeObject(schema: z.ZodObject, path: string): PropField[] {
+  return Object.entries(schema.shape as Record<string, z.ZodType>).map(([key, field]) =>
+    describeField(key, field, path ? `${path}.${key}` : key),
+  )
+}
+
+function describeVariant(option: z.ZodType, path: string): Variant {
+  const hint = propHints.get(option)
+  const literal = literalValues(option)
+  if (literal?.length === 1 && literal[0] !== undefined) {
+    return { label: hint?.label ?? literal[0], schema: option, fields: [], literal: literal[0] }
+  }
+  if (option instanceof z.ZodObject) {
+    return {
+      label: hint?.label ?? Object.keys(option.shape).map(humanize).join(', '),
+      schema: option,
+      fields: describeObject(option, path),
+    }
+  }
+  throw new Error(`Unsupported union member at "${path}"`)
+}
+
+/**
+ * Describes one field. Throws on schema kinds the property panel cannot edit,
+ * so a widget with an unsupported prop fails its test instead of silently
+ * showing no control.
+ */
+function describeField(key: string, schema: z.ZodType, path: string): PropField {
+  const optional = schema instanceof z.ZodOptional
+  const inner: z.ZodType = optional ? (schema as z.ZodOptional<z.ZodType>).unwrap() : schema
+  const hint = propHints.get(schema) ?? propHints.get(inner)
+  const base = { key, label: hint?.label ?? humanize(key), optional }
+
+  if (inner instanceof z.ZodString) {
+    const kind = hint?.control ?? 'text'
+    return { ...base, kind }
+  }
+  if (inner instanceof z.ZodArray) {
+    const element = inner.element as z.ZodType
+    if (element instanceof z.ZodString && propHints.get(element)?.control === 'column') {
+      return { ...base, kind: 'columns' }
+    }
+    throw new Error(`Unsupported list at "${path}": only lists of columns can be edited`)
+  }
+  const literal = literalValues(inner)
+  if (literal) {
+    return { ...base, kind: 'choice', options: literal.map((value) => ({ value, label: value })) }
+  }
+  if (inner instanceof z.ZodObject)
+    return { ...base, kind: 'group', fields: describeObject(inner, path) }
+  if (inner instanceof z.ZodUnion) {
+    const options = inner.options as readonly z.ZodType[]
+    return {
+      ...base,
+      kind: 'variant',
+      variants: options.map((option) => describeVariant(option, path)),
+    }
+  }
+  throw new Error(`Unsupported prop type "${inner.def.type}" at "${path}"`)
+}
+
+/** Describes the editable fields of a widget props schema (a zod object). */
+export function describeProps(schema: z.ZodType): PropField[] {
+  if (!(schema instanceof z.ZodObject)) throw new Error('Widget props schema must be an object')
+  return describeObject(schema, '')
+}
+
+/** The value a field starts with when it is first shown, e.g. after switching a variant. */
+export function defaultValueFor(field: PropField): unknown {
+  if (field.optional) return undefined
+  switch (field.kind) {
+    case 'columns':
+      return []
+    case 'choice':
+      return field.options[0]?.value
+    case 'group':
+      return defaultObject(field.fields)
+    case 'variant':
+      return field.variants[0] ? defaultVariantValue(field.variants[0]) : undefined
+    default:
+      return ''
+  }
+}
+
+export function defaultVariantValue(variant: Variant): unknown {
+  return variant.literal ?? defaultObject(variant.fields)
+}
+
+function defaultObject(fields: readonly PropField[]): Record<string, unknown> {
+  const value: Record<string, unknown> = {}
+  for (const field of fields) {
+    const fieldValue = defaultValueFor(field)
+    if (fieldValue !== undefined) value[field.key] = fieldValue
+  }
+  return value
+}
+
+/** Index of the variant that `value` belongs to, or -1. */
+export function matchVariant(variants: readonly Variant[], value: unknown): number {
+  return variants.findIndex((variant) => variant.schema.safeParse(value).success)
+}
+
+/** Returns a copy of `object` with `key` set, or removed when `value` is undefined. */
+export function setKey(object: unknown, key: string, value: unknown): Record<string, unknown> {
+  const next: Record<string, unknown> =
+    typeof object === 'object' && object !== null ? { ...(object as Record<string, unknown>) } : {}
+  if (value === undefined) delete next[key]
+  else next[key] = value
+  return next
+}
