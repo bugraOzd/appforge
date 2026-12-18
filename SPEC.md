@@ -1,0 +1,211 @@
+# AppForge: Product and Technical Spec
+
+AppForge is an open-source, data-bound application builder that runs in the browser. A user drags a table, a filter, a chart and a detail panel onto a canvas, binds them to a dataset, and gets a working app in which the widgets filter each other. The editor produces one JSON document. A separate runtime renders the app from that document.
+
+This file is the source of truth for scope, schema and phases. `CLAUDE.md` holds the working rules. If something here is ambiguous or contradicts itself, stop and ask the maintainer before building on a guess.
+
+## 1. Purpose
+
+- **Product goal:** let a non-technical person build a small data-bound app (filter, table, chart, detail) without writing code.
+- **Portfolio goal:** demonstrate frontend skills relevant to application-builder and data-heavy frontend roles: TypeScript, React, state management, schema ownership, low-code tooling, data-heavy UI, testing and CI.
+- **Non-goal:** replacing Retool, Appsmith or Metabase. AppForge is a small application builder built for learning and demonstration.
+
+## 2. Scope
+
+### In the MVP
+- Editor: widget palette, drag-and-drop grid canvas, selection, property panel.
+- Four widgets: Filter, Table, Chart (bar), Detail panel.
+- Variable binding: a widget writes to a variable, other widgets read it. Filter feeds Table and Chart; the row selected in Table feeds Detail.
+- Preview mode that renders the same document with the runtime, with no editor chrome.
+- Undo and redo.
+- JSON export and import, validated with zod.
+- Autosave of the document to `localStorage`, versioned.
+- A bundled sample dataset (USGS earthquakes, see section 6) and a sample app document that loads on first run.
+
+### Out of the MVP
+User accounts, server-side storage, multi-page apps, custom widget authoring, real-time collaboration, theming.
+
+### Success criterion
+From an empty canvas, a new user can build a filter-driven earthquake explorer in under two minutes. A 90-second screen recording of this goes in the README.
+
+## 3. Architecture
+
+Three parts, one contract.
+
+1. **Editor** (`src/editor`): builds and edits the document. Owns editing state (selection, undo history). Never renders widgets itself except through the runtime.
+2. **Document** (`src/schema`): a versioned, zod-validated JSON document. It is the only thing the editor and runtime share.
+3. **Runtime** (`src/runtime`): reads a document and renders the app. Owns the widget registry, the variable store and data access. **The runtime must not import anything from `src/editor`.** Preview mode in the editor mounts the same runtime component.
+
+A fourth part, the **data layer** (`src/data`), loads datasets for the runtime. Phase 1 reads CSV. Phase 5 adds a GraphQL source behind the same interface.
+
+Rule of thumb: if you are about to import across a boundary in the wrong direction, add a type to `src/schema` instead.
+
+## 4. Document schema
+
+Define the schema once with zod in `src/schema` and derive TypeScript types from it (`z.infer`). Do not hand-write duplicate types.
+
+```json
+{
+  "version": 1,
+  "datasets": [{ "id": "earthquakes", "source": "/data/earthquakes.csv" }],
+  "variables": [
+    { "id": "magType", "type": "string", "default": null },
+    { "id": "selectedQuake", "type": "row", "default": null }
+  ],
+  "layout": [
+    { "i": "w1", "x": 0, "y": 0, "w": 3, "h": 4 },
+    { "i": "w2", "x": 3, "y": 0, "w": 6, "h": 6 }
+  ],
+  "widgets": [
+    {
+      "id": "w1",
+      "type": "filter",
+      "props": { "dataset": "earthquakes", "field": "magType" },
+      "writes": { "value": "magType" }
+    },
+    {
+      "id": "w2",
+      "type": "table",
+      "props": { "dataset": "earthquakes", "columns": ["time", "place", "mag", "depth"] },
+      "reads": { "filter": "magType" },
+      "writes": { "selectedRow": "selectedQuake" }
+    }
+  ]
+}
+```
+
+Rules:
+- `version` is an integer. Provide a `migrate(doc)` function that upgrades older versions, even if it is a no-op for now. Unknown versions fail validation with a clear message.
+- `layout` entries follow react-grid-layout's shape and link to widgets by `i` = widget `id`.
+- `variables` are the only communication channel between widgets. A widget never reads another widget's internal state.
+- Variable `type` is one of `string` or `row`. A `row` variable holds one dataset row (an object) or `null`.
+- A widget's `reads` maps an input slot to a variable id. A widget's `writes` maps an output slot to a variable id.
+- Data widgets that read a `filter` slot compare a dataset column with the variable value. The column is `props.filterField`, which defaults to the variable id. A `null` variable value means "no filter".
+- Validation must also check references: every `dataset`, variable id and layout `i` used must exist; widget ids must be unique. Return all errors, not just the first, in a form the UI can show.
+
+## 5. Widgets and variables
+
+| Widget | Props | Reads | Writes |
+| --- | --- | --- | --- |
+| Filter | `dataset`, `field` | none | `value` (string or null) |
+| Table | `dataset`, `columns`, optional `filterField` | `filter` | `selectedRow` (row or null) |
+| Chart (bar) | `dataset`, `groupBy` (`field`, optional `bucket: "day"`), `measure` (`count` or `{ avg: field }`), optional `filterField` | `filter` | none |
+| Detail | `fields` (list of columns to show) | `row` | none |
+
+Behaviour:
+- **Filter:** shows the distinct values of `field` as a single-select list with an "All" entry. "All" writes `null`.
+- **Table:** applies the `filter`, sorts by clicking headers, highlights the selected row, writes the clicked row to `selectedRow`. Keyboard users must be able to select rows.
+- **Chart:** a bar chart of the measure per group. For the earthquake data, the default is count per day using the `time` column.
+- **Detail:** shows the chosen fields of the `row` variable, or an empty state when it is `null`.
+
+Add widgets through the registry in `src/runtime/registry.ts`: each entry holds the widget's zod props schema, a default props factory, the React component, and its read and write slots. The editor builds its palette and property panel from this registry, so adding a widget means adding one registry entry, not editing the editor.
+
+## 6. Sample data
+
+- **Source:** the USGS Earthquake Hazards Program catalog, CSV format. The feed's columns include `time`, `latitude`, `longitude`, `depth`, `mag`, `magType`, `place` and `type`.
+- **Snapshot:** commit one static file at `public/data/earthquakes.csv`, covering roughly the last 30 days of earthquakes, kept under about 1 MB (use a minimum magnitude filter to control size). Do not fetch the live feed at runtime.
+- **How to produce it:** add `scripts/fetch-sample-data.mjs` that downloads the CSV from the USGS event query service (`https://earthquake.usgs.gov/fdsnws/event/1/query` with `format=csv`, a `starttime`, and a `minmagnitude`). Check the current parameters in the USGS documentation before writing the script.
+- **Attribution:** USGS data is generally described as public domain, but confirm the current terms on the USGS site before publishing. Add a "Data source" section to the README crediting the U.S. Geological Survey with a link.
+- **No personal data:** never commit personal, private or employer-related data anywhere in the repo.
+
+## 7. Technology
+
+Check the current stable version and documentation of every library at install time. Do not pin versions from memory.
+
+| Area | Choice | Notes |
+| --- | --- | --- |
+| App | React, TypeScript (strict), Vite | |
+| UI components | Blueprint | Open-source React UI toolkit |
+| Canvas grid | react-grid-layout | Layout maps directly to the document |
+| Editor state | Redux Toolkit | Document slice plus undo/redo history |
+| Runtime state | Redux Toolkit, a separate store | Keeps the runtime embeddable and independent |
+| Validation | zod | |
+| CSV | Papa Parse | |
+| Chart | Recharts | |
+| Tests | Vitest, React Testing Library | |
+| CI and hosting | GitHub Actions, GitHub Pages | Set the Vite `base` for Pages |
+| Phase 5 | graphql-yoga (server), urql (client) | See phase 5 for the Pages caveat |
+
+Avoid adding dependencies beyond this table without a short written reason in the commit message.
+
+## 8. Repository layout
+
+```
+appforge/
+  CLAUDE.md
+  SPEC.md
+  README.md
+  public/data/earthquakes.csv
+  scripts/fetch-sample-data.mjs
+  server/                  (phase 5)
+  src/
+    schema/                zod schema, types, migrate, validation
+    runtime/               renderer, registry, widgets, variable store
+    data/                  dataset loaders (csv, later graphql)
+    editor/                canvas, palette, property panel, history, persistence
+    app/                   shell: routing between editor and preview, sample app
+  .github/workflows/
+```
+
+## 9. Phases
+
+Build phase by phase. At the end of each phase: all tests pass, CI is green, the README stays truthful, and the maintainer gets a short summary. Do not start the next phase without saying so.
+
+### Phase 0: Foundation
+- Vite React TypeScript project, strict mode, ESLint, Prettier, Vitest and React Testing Library.
+- GitHub Actions: lint, typecheck, test, build on every push and pull request.
+- `LICENSE` (MIT unless the maintainer says otherwise), `.gitignore`, README skeleton with the project's purpose and the data source section.
+- `scripts/fetch-sample-data.mjs` and the committed snapshot.
+- **Done when:** `npm run lint`, `npm run typecheck`, `npm test` and `npm run build` pass locally and in CI.
+
+### Phase 1: Schema and runtime
+- zod schema, derived types, `migrate`, reference validation.
+- Runtime renderer that takes a document and draws the app on a grid.
+- Widget registry, variable store, CSV dataset loader.
+- Minimal versions of all four widgets.
+- A hard-coded sample document that renders a working Filter, Table and Detail.
+- **Tests:** valid and invalid documents (including dangling references and duplicate ids), filter logic, variable propagation from Filter to Table to Detail.
+- **Done when:** the sample document renders and the filter visibly drives the table and detail.
+
+### Phase 2: Editor
+- Canvas on react-grid-layout, palette to add widgets by drag, selection, delete.
+- Property panel generated from each widget's registry schema.
+- Redux document slice as the single editing state.
+- Editing a document in the editor and switching to preview shows the same app.
+- **Done when:** a user can place, move, resize, configure and delete widgets and see the result in preview.
+
+### Phase 3: Bindings and chart
+- UI to choose which variable a slot reads or writes, and to create variables.
+- Chart widget with day bucketing and count or average measures.
+- Show schema validation errors in the UI in plain language.
+- **Done when:** the filter-driven earthquake explorer can be built from an empty canvas using only the UI.
+
+### Phase 4: History and persistence
+- Undo and redo (keyboard shortcuts included).
+- JSON export and import; imports are validated and failures show a readable error list.
+- Autosave to `localStorage` with the document version. All storage reads and writes are wrapped in try/catch because storage can be unavailable or full. Validate stored data with zod on load; on failure, fall back to the sample app and keep the bad data untouched.
+- Preview mode toggle.
+- **Done when:** a reload restores the work, and corrupted stored data never crashes the app.
+
+### Phase 5: GraphQL and performance
+- `server/`: a small graphql-yoga server that serves the earthquake dataset with filtering.
+- Dataset `source` gains a type (`csv` or `graphql`) behind one loader interface; the runtime does not care which.
+- Client with urql.
+- Table virtualization so a 50k-row dataset stays smooth. Measure before and after, and write the numbers in the README.
+- **Caveat:** GitHub Pages is static. The public demo keeps using CSV. The GraphQL source runs locally through a documented npm script. Say this honestly in the README.
+- **Done when:** the same document works with either source and the performance claim in the README is measured, not guessed.
+
+### Phase 6: Polish
+- README: purpose, a 90-second demo GIF or video, architecture diagram (Mermaid), how to run, how to add a widget, data attribution, and a short "How I used AI-assisted development" note that says which tool did what.
+- Accessibility pass: keyboard navigation of the canvas, table selection and focus order, labels on controls.
+- GitHub Pages deployment workflow and a live demo link.
+- **Done when:** a stranger can open the demo link, understand it from the README, and build an app in two minutes.
+
+## 10. Quality bar
+
+- TypeScript strict. No `any` without a comment explaining why.
+- Every phase ships with tests for its logic. Prefer testing behaviour through the UI with React Testing Library; unit-test pure functions (schema validation, filtering, bucketing).
+- Small, focused commits with clear messages. English only for code, comments and docs.
+- No dead code, no commented-out code, no TODOs without an issue or a note in this file.
+- Keep components small. Keep the runtime free of editor imports.
+- Never commit secrets, personal data or employer-related data.
