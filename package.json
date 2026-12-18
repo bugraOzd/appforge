@@ -19,7 +19,8 @@
     "test:watch": "vitest",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
-    "fetch-data": "node scripts/fetch-sample-data.mjs"
+    "fetch-data": "node scripts/fetch-sample-data.mjs",
+    "bench": "node scripts/bench-table.mjs"
   },
   "dependencies": {
     "@blueprintjs/core": "^6.25.1",
@@ -52,6 +53,7 @@
     "eslint-plugin-react-refresh": "^0.5.8",
     "globals": "^17.15.0",
     "jsdom": "^31.3.0",
+    "playwright-core": "^1.66.1",
     "prettier": "^3.10.3",
     "typescript": "~6.0.3",
     "typescript-eslint": "^8.76.0",
