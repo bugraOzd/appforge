@@ -1,14 +1,14 @@
 import { z } from 'zod'
 import { groupBySchema, measureSchema } from '../../aggregate.ts'
 import { defineWidget } from '../../defineWidget.tsx'
-import { columnProp, datasetProp } from '../../propHints.ts'
+import { datasetProp, filterFieldProp } from '../../propHints.ts'
 import { ChartWidget } from './ChartWidget.tsx'
 
 const propsSchema = z.object({
   dataset: datasetProp(),
   groupBy: groupBySchema,
   measure: measureSchema,
-  filterField: columnProp().optional(),
+  filterField: filterFieldProp(),
 })
 
 export type ChartProps = z.infer<typeof propsSchema>

@@ -1,12 +1,12 @@
 import { z } from 'zod'
 import { defineWidget } from '../../defineWidget.tsx'
-import { columnProp, datasetProp } from '../../propHints.ts'
+import { columnProp, datasetProp, filterFieldProp } from '../../propHints.ts'
 import { TableWidget } from './TableWidget.tsx'
 
 const propsSchema = z.object({
   dataset: datasetProp(),
   columns: z.array(columnProp()),
-  filterField: columnProp().optional(),
+  filterField: filterFieldProp(),
 })
 
 export type TableProps = z.infer<typeof propsSchema>

@@ -13,6 +13,8 @@ interface FormContext {
   datasets: readonly Dataset[]
   /** Columns for the pickers, or `null` if unknown (free text is shown instead). */
   columns: readonly string[] | null
+  /** The widget's read bindings, to name the default of a `defaultsToSlot` field. */
+  reads: Readonly<Record<string, string>>
 }
 
 interface PropertyFormProps extends FormContext {
@@ -22,10 +24,8 @@ interface PropertyFormProps extends FormContext {
 }
 
 /** A form generated from a widget's described props. */
-export function PropertyForm({ fields, value, onChange, datasets, columns }: PropertyFormProps) {
-  return (
-    <FieldList fields={fields} value={value} onChange={onChange} context={{ datasets, columns }} />
-  )
+export function PropertyForm({ fields, value, onChange, ...context }: PropertyFormProps) {
+  return <FieldList fields={fields} value={value} onChange={onChange} context={context} />
 }
 
 interface FieldListProps {
@@ -59,9 +59,7 @@ interface FieldControlProps {
 function FieldControl({ field, value, onChange, context }: FieldControlProps) {
   const id = useId()
   const text = typeof value === 'string' ? value : ''
-  const emptyOption = field.optional
-    ? { value: '', label: 'None' }
-    : { value: '', label: 'Choose…' }
+  const emptyOption = { value: '', label: field.optional ? emptyLabel(field, context) : 'Choose…' }
   const fromSelect = (next: string) => (next === '' && field.optional ? undefined : next)
 
   switch (field.kind) {
@@ -156,6 +154,13 @@ function FieldControl({ field, value, onChange, context }: FieldControlProps) {
       )
     }
   }
+}
+
+/** "None", or what the widget uses instead when the field is left empty. */
+function emptyLabel(field: PropField, context: FormContext): string {
+  const variableId =
+    field.defaultsToSlot === undefined ? undefined : context.reads[field.defaultsToSlot]
+  return variableId === undefined ? 'None' : `Same as the variable (${variableId})`
 }
 
 /** The options plus an empty entry, and the current value if it is not listed. */

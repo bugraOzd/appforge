@@ -6,6 +6,8 @@ interface FieldBase {
   key: string
   label: string
   optional: boolean
+  /** When empty, the widget uses the variable bound to this read slot instead. */
+  defaultsToSlot?: string
 }
 
 export interface ChoiceOption {
@@ -70,7 +72,12 @@ function describeField(key: string, schema: z.ZodType, path: string): PropField 
   const optional = schema instanceof z.ZodOptional
   const inner: z.ZodType = optional ? (schema as z.ZodOptional<z.ZodType>).unwrap() : schema
   const hint = propHints.get(schema) ?? propHints.get(inner)
-  const base = { key, label: hint?.label ?? humanize(key), optional }
+  const base = {
+    key,
+    label: hint?.label ?? humanize(key),
+    optional,
+    ...(hint?.defaultsToSlot !== undefined && { defaultsToSlot: hint.defaultsToSlot }),
+  }
 
   if (inner instanceof z.ZodString) {
     const kind = hint?.control ?? 'text'

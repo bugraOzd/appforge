@@ -158,3 +158,18 @@
 .af-preview {
   padding: 16px;
 }
+
+.af-inline-actions {
+  display: flex;
+  gap: 8px;
+  margin: -6px 0 12px;
+}
+
+.af-slot-note {
+  margin: 6px 0 0;
+  font-size: 0.8125rem;
+}
+
+.af-muted {
+  color: #5f6b7c;
+}
