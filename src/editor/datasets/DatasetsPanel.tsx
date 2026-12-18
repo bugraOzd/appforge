@@ -11,7 +11,7 @@ import { useId, useState, type KeyboardEvent } from 'react'
 import type { Dataset, DatasetSource } from '../../schema/index.ts'
 import { useEditorDispatch, useEditorSelector } from '../hooks.ts'
 import { datasetSourceChanged } from '../store.ts'
-import { defaultSource } from './sourceDefaults.ts'
+import { LOCAL_GRAPHQL_URL, defaultSource } from './sourceDefaults.ts'
 import { useDatasetStatus } from './useDatasetStatus.ts'
 
 const sourceTypes = [
@@ -147,7 +147,12 @@ function DatasetStatusLine({ source }: { source: DatasetSource }) {
         : null}
       {status.state === 'failed' ? (
         <>
-          <span className="af-dataset-error">{status.message}</span>
+          <span className="af-dataset-error">
+            {status.message}
+            {source.type === 'graphql' && source.url === LOCAL_GRAPHQL_URL
+              ? ' Is the local server running? Start it with npm run server.'
+              : null}
+          </span>
           <Button size="small" variant="minimal" icon="refresh" text="Try again" onClick={retry} />
         </>
       ) : null}

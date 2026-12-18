@@ -83,6 +83,20 @@ describe('DatasetsPanel', () => {
     expect(await within(panel()).findByText('4 rows, 4 columns')).toBeInTheDocument()
     expect(loader).toHaveBeenCalledTimes(2)
   })
+
+  it('says how to start the local server when it cannot be reached', async () => {
+    const loader = vi.fn(async (source: DatasetSource) => {
+      if (source.type === 'csv') return fixtureRows
+      throw new Error(`Could not reach ${source.url} (Failed to fetch).`)
+    })
+    renderWithEditor(<DatasetsPanel />, { loader })
+    fireEvent.click(within(panel()).getByRole('radio', { name: 'GraphQL' }))
+    expect(
+      await within(panel()).findByText(
+        'Could not reach http://localhost:4000/graphql (Failed to fetch). Is the local server running? Start it with npm run server.',
+      ),
+    ).toBeInTheDocument()
+  })
 })
 
 describe('the same document with either source', () => {
