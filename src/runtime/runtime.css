@@ -18,6 +18,31 @@
 
 .af-table {
   width: 100%;
+  /* Fixed column widths, so columns do not jump as different rows scroll into view. */
+  table-layout: fixed;
+}
+
+.af-table td {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding-top: 0;
+  padding-bottom: 0;
+  vertical-align: middle;
+}
+
+.af-table tbody tr.af-row-odd td {
+  background: rgb(143 153 168 / 15%);
+}
+
+.af-table tbody tr.af-table-spacer {
+  pointer-events: none;
+}
+
+.af-table tbody tr.af-table-spacer td {
+  padding: 0;
+  border: 0;
+  background: none;
 }
 
 .af-table thead th {
