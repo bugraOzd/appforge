@@ -20,20 +20,26 @@ Bugra is a full-stack engineer (TypeScript, Angular, .NET) building this as a po
 - Work one phase at a time, in the order given in `SPEC.md`. Say which phase you are starting and what "done" means for it before you write code.
 - Plan before coding on anything larger than a small change: state the approach in a few lines, then implement.
 - Check the current stable version and documentation of any library before using it. Do not pin versions from memory.
+- TypeScript is held at 6.0.x because typescript-eslint does not support TypeScript 7 yet. Recheck when upgrading.
 - Do not add dependencies beyond the table in `SPEC.md` without a short written reason in the commit message.
 - Write tests with each change. Run lint, typecheck, tests and build before you say something is done, and report the real results.
 - Make small, focused commits. Do not push or open pull requests unless asked.
 - At the end of each phase, give a short summary: what works, what was tested, what is left, and any decision that needs the maintainer.
 
 ## Commands
-Update this section after Phase 0 scaffolding so it matches `package.json`.
+Keep this section in sync with `package.json`.
 
 ```
-npm run dev        # start the dev server
-npm run build      # production build
-npm test           # run tests
-npm run lint       # lint
-npm run typecheck  # type check
+npm run dev           # start the dev server
+npm run build         # type check (tsc -b) and production build
+npm run preview       # serve the production build
+npm test              # run tests once (Vitest)
+npm run test:watch    # run tests in watch mode
+npm run lint          # ESLint
+npm run typecheck     # type check (tsc -b)
+npm run format        # format with Prettier
+npm run format:check  # check formatting (runs in CI)
+npm run fetch-data    # refresh public/data/earthquakes.csv from USGS
 ```
 
 ## Definition of done (for any task)
