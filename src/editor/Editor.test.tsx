@@ -85,4 +85,45 @@ describe('Editor', () => {
     switchTo('Preview')
     expect(screen.getByText('This app document has problems')).toBeInTheDocument()
   })
+
+  it('undoes and redoes with the buttons', () => {
+    renderWithEditor(<Editor />)
+    const undoButton = screen.getByRole('button', { name: 'Undo' })
+    const redoButton = screen.getByRole('button', { name: 'Redo' })
+    expect(undoButton).toBeDisabled()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Delete detail' }))
+    expect(screen.queryByRole('group', { name: 'Detail detail' })).not.toBeInTheDocument()
+    fireEvent.click(undoButton)
+    expect(screen.getByRole('group', { name: 'Detail detail' })).toBeInTheDocument()
+    expect(redoButton).toBeEnabled()
+    fireEvent.click(redoButton)
+    expect(screen.queryByRole('group', { name: 'Detail detail' })).not.toBeInTheDocument()
+  })
+
+  it('undoes and redoes with the keyboard, but leaves text fields alone', () => {
+    const { store } = renderWithEditor(<Editor />)
+    fireEvent.click(screen.getByRole('button', { name: 'Add Filter' }))
+    expect(store.getState().document.widgets).toHaveLength(5)
+
+    const field = document.createElement('input')
+    document.body.append(field)
+    fireEvent.keyDown(field, { key: 'z', ctrlKey: true })
+    expect(store.getState().document.widgets).toHaveLength(5)
+    field.remove()
+
+    fireEvent.keyDown(document.body, { key: 'z', ctrlKey: true })
+    expect(store.getState().document.widgets).toHaveLength(4)
+    fireEvent.keyDown(document.body, { key: 'z', metaKey: true, shiftKey: true })
+    expect(store.getState().document.widgets).toHaveLength(5)
+  })
+
+  it('brings an app back after New app with Undo', async () => {
+    const { store } = renderWithEditor(<Editor />)
+    fireEvent.click(screen.getByRole('button', { name: 'New app' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Start new app' }))
+    expect(store.getState().document.widgets).toEqual([])
+    fireEvent.click(screen.getByRole('button', { name: 'Undo' }))
+    expect(store.getState().document.widgets).toHaveLength(4)
+  })
 })

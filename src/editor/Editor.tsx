@@ -6,11 +6,13 @@ import {
   NavbarGroup,
   NavbarHeading,
   SegmentedControl,
+  Tooltip,
 } from '@blueprintjs/core'
 import { useRef, useState } from 'react'
 import { ProblemList } from '../runtime/ProblemList.tsx'
 import { AppRuntime } from '../runtime/AppRuntime.tsx'
 import { Canvas } from './canvas/Canvas.tsx'
+import { redo, undo } from './history.ts'
 import { useEditorDispatch, useEditorSelector } from './hooks.ts'
 import { PaletteDragContext } from './paletteDrag.ts'
 import { useDocumentProblems } from './problems.ts'
@@ -18,6 +20,7 @@ import { Palette } from './palette/Palette.tsx'
 import { PropertyPanel } from './properties/PropertyPanel.tsx'
 import { useEditorServices } from './services.ts'
 import { documentReplaced, emptyDocument, modeChanged, widgetSelected } from './store.ts'
+import { shortcutLabel, useUndoShortcuts } from './undoShortcuts.ts'
 import { VariablesPanel } from './variables/VariablesPanel.tsx'
 import './editor.css'
 
@@ -34,6 +37,9 @@ export function Editor() {
   const { loader } = useEditorServices()
   const draggedTypeRef = useRef<string | null>(null)
   const [confirmingNew, setConfirmingNew] = useState(false)
+  const canUndo = useEditorSelector((state) => state.history.past.length > 0)
+  const canRedo = useEditorSelector((state) => state.history.future.length > 0)
+  useUndoShortcuts(mode === 'edit')
 
   return (
     <div className="af-editor">
@@ -44,6 +50,24 @@ export function Editor() {
           </NavbarHeading>
         </NavbarGroup>
         <NavbarGroup align="end">
+          <Tooltip content={`Undo (${shortcutLabel('undo')})`} disabled={!canUndo}>
+            <Button
+              variant="minimal"
+              icon="undo"
+              aria-label="Undo"
+              disabled={!canUndo || mode !== 'edit'}
+              onClick={() => dispatch(undo())}
+            />
+          </Tooltip>
+          <Tooltip content={`Redo (${shortcutLabel('redo')})`} disabled={!canRedo}>
+            <Button
+              variant="minimal"
+              icon="redo"
+              aria-label="Redo"
+              disabled={!canRedo || mode !== 'edit'}
+              onClick={() => dispatch(redo())}
+            />
+          </Tooltip>
           <Button
             className="af-new-app"
             variant="minimal"
@@ -98,7 +122,10 @@ export function Editor() {
         <p>
           <strong>Start a new app?</strong>
         </p>
-        <p>This removes all widgets and variables. You can't undo this yet.</p>
+        <p>
+          This removes all widgets and variables. You can bring them back with Undo (
+          {shortcutLabel('undo')}).
+        </p>
       </Alert>
     </div>
   )
