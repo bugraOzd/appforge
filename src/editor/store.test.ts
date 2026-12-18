@@ -21,8 +21,8 @@ import {
 } from './store.ts'
 
 const emptyFixture: AppDocument = {
-  version: 1,
-  datasets: [{ id: 'earthquakes', source: '/data/earthquakes.csv' }],
+  version: 2,
+  datasets: [{ id: 'earthquakes', source: { type: 'csv', url: '/data/earthquakes.csv' } }],
   variables: [],
   layout: [],
   widgets: [],
@@ -192,8 +192,8 @@ describe('editor store', () => {
     store.dispatch(widgetSelected('table'))
     store.dispatch(documentReplaced(emptyDocument(fixtureDocument().datasets)))
     expect(store.getState().document).toEqual({
-      version: 1,
-      datasets: [{ id: 'earthquakes', source: '/data/earthquakes.csv' }],
+      version: 2,
+      datasets: [{ id: 'earthquakes', source: { type: 'csv', url: '/data/earthquakes.csv' } }],
       variables: [],
       layout: [],
       widgets: [],

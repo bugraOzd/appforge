@@ -2,15 +2,41 @@ import { describe, expect, it } from 'vitest'
 import { migrate } from './migrate.ts'
 
 describe('migrate', () => {
-  it('passes a version 1 document through unchanged', () => {
-    const doc = { version: 1, datasets: [] }
+  it('passes a current (version 2) document through unchanged', () => {
+    const doc = { version: 2, datasets: [] }
     expect(migrate(doc)).toEqual({ ok: true, document: doc })
   })
 
-  it('rejects an unknown version with a clear message', () => {
-    expect(migrate({ version: 7 })).toEqual({
+  it('turns version 1 CSV path sources into typed CSV sources', () => {
+    const doc = {
+      version: 1,
+      datasets: [{ id: 'quakes', source: '/data/earthquakes.csv' }],
+      widgets: [],
+    }
+    expect(migrate(doc)).toEqual({
+      ok: true,
+      document: {
+        version: 2,
+        datasets: [{ id: 'quakes', source: { type: 'csv', url: '/data/earthquakes.csv' } }],
+        widgets: [],
+      },
+    })
+    expect(doc.datasets[0]!.source).toBe('/data/earthquakes.csv')
+  })
+
+  it('leaves malformed version 1 parts for validation to report', () => {
+    const doc = { version: 1, datasets: [{ id: 'a' }, 'odd'] }
+    expect(migrate(doc)).toEqual({
+      ok: true,
+      document: { version: 2, datasets: [{ id: 'a' }, 'odd'] },
+    })
+    expect(migrate({ version: 1 })).toEqual({ ok: true, document: { version: 2 } })
+  })
+
+  it.each([7, 0, '1'])('rejects the unknown version %j with a clear message', (version) => {
+    expect(migrate({ version })).toEqual({
       ok: false,
-      message: 'Unsupported document version 7. This app supports version 1.',
+      message: `Unsupported document version ${JSON.stringify(version)}. This app supports versions 1 to 2.`,
     })
   })
 

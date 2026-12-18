@@ -1,7 +1,7 @@
 import { Callout, Card, Spinner } from '@blueprintjs/core'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { Provider, shallowEqual } from 'react-redux'
-import { createCsvLoader } from '../data/csv.ts'
+import { createDefaultLoader } from '../data/loader.ts'
 import type { DatasetLoader } from '../data/types.ts'
 import {
   validateDocument,
@@ -18,12 +18,12 @@ import { createRuntimeStore, initializeVariables, loadDataset, setVariable } fro
 import type { RegisteredWidget } from './widgetTypes.ts'
 import './runtime.css'
 
-const defaultLoader = createCsvLoader()
+const defaultLoader = createDefaultLoader()
 
 export interface AppRuntimeProps {
   /** The app document. Validated here, so any JSON value is accepted. */
   document: unknown
-  /** How datasets are loaded. Read once on mount. Defaults to the CSV loader. */
+  /** How datasets are loaded. Read once on mount. Defaults to CSV and GraphQL over the network. */
   loader?: DatasetLoader
 }
 

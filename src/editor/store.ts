@@ -5,7 +5,14 @@ import {
   type UnknownAction,
 } from '@reduxjs/toolkit'
 import { z } from 'zod'
-import type { AppDocument, Dataset, LayoutItem, VariableType, Widget } from '../schema/index.ts'
+import {
+  CURRENT_VERSION,
+  type AppDocument,
+  type Dataset,
+  type LayoutItem,
+  type VariableType,
+  type Widget,
+} from '../schema/index.ts'
 import { propHints } from '../runtime/propHints.ts'
 import { registry } from '../runtime/registry.ts'
 import {
@@ -36,7 +43,13 @@ export function nextWidgetId(document: AppDocument, type: string): string {
 
 /** A document with the given datasets and nothing else: the "New app" start. */
 export function emptyDocument(datasets: readonly Dataset[]): AppDocument {
-  return { version: 1, datasets: [...datasets], variables: [], layout: [], widgets: [] }
+  return {
+    version: CURRENT_VERSION,
+    datasets: [...datasets],
+    variables: [],
+    layout: [],
+    widgets: [],
+  }
 }
 
 /** `base`, or `base2`, `base3`, ... if it is taken. */

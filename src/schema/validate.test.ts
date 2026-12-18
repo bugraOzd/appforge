@@ -28,8 +28,8 @@ const contracts: WidgetContracts = {
 
 function validDocument(): AppDocument {
   return {
-    version: 1,
-    datasets: [{ id: 'earthquakes', source: '/data/earthquakes.csv' }],
+    version: 2,
+    datasets: [{ id: 'earthquakes', source: { type: 'csv', url: '/data/earthquakes.csv' } }],
     variables: [
       { id: 'magType', type: 'string', default: null },
       { id: 'selectedQuake', type: 'row', default: null },
@@ -78,8 +78,11 @@ describe('validateDocument', () => {
   })
 
   it('rejects an unsupported version', () => {
-    expect(errorsFor({ ...validDocument(), version: 2 })).toEqual([
-      { path: 'version', message: 'Unsupported document version 2. This app supports version 1.' },
+    expect(errorsFor({ ...validDocument(), version: 3 })).toEqual([
+      {
+        path: 'version',
+        message: 'Unsupported document version 3. This app supports versions 1 to 2.',
+      },
     ])
   })
 
@@ -105,7 +108,7 @@ describe('validateDocument', () => {
     const doc = validDocument()
     doc.widgets.push({ ...doc.widgets[2]!, props: { fields: [] } })
     doc.variables.push({ id: 'magType', type: 'string', default: null })
-    doc.datasets.push({ id: 'earthquakes', source: '/other.csv' })
+    doc.datasets.push({ id: 'earthquakes', source: { type: 'csv', url: '/other.csv' } })
     doc.layout.push({ i: 'w1', x: 0, y: 10, w: 1, h: 1 })
     expect(errorsFor(doc)).toEqual(
       expect.arrayContaining([
@@ -248,5 +251,35 @@ describe('validateDocument', () => {
     doc.widgets[2] = { ...doc.widgets[2]!, reads: { row: 'alsoMissing' } }
     doc.layout = doc.layout.filter((item) => item.i !== 'w2')
     expect(errorsFor(doc)).toHaveLength(3)
+  })
+
+  it('accepts a GraphQL source', () => {
+    const doc = validDocument()
+    doc.datasets[0]!.source = { type: 'graphql', url: '/graphql', query: '{ quakes { id } }' }
+    expect(validateDocument(doc, contracts).ok).toBe(true)
+  })
+
+  it.each([
+    [{ type: 'ftp', url: 'x' }, 'source.type', '"source.type" must be one of "csv", "graphql".'],
+    [{ type: 'graphql', url: 'x' }, 'source.query', '"source.query" is missing.'],
+    [{ type: 'csv', url: '' }, 'source.url', '"source.url" must not be empty.'],
+    [{ type: 'csv', url: 'x', query: 'q' }, 'source', 'unknown entry "query" in "source".'],
+  ])('explains a bad source %j', (source, path, message) => {
+    const doc = { ...validDocument(), datasets: [{ id: 'earthquakes', source }] }
+    expect(errorsFor(doc)).toEqual([
+      { path: `datasets.0.${path}`, message: `Dataset 1: ${message}` },
+    ])
+  })
+
+  it('upgrades a version 1 document before checking it', () => {
+    const doc = {
+      ...validDocument(),
+      version: 1,
+      datasets: [{ id: 'earthquakes', source: '/q.csv' }],
+    }
+    const result = validateDocument(doc, contracts)
+    expect(result.ok && result.document.datasets).toEqual([
+      { id: 'earthquakes', source: { type: 'csv', url: '/q.csv' } },
+    ])
   })
 })

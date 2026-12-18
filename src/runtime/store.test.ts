@@ -1,7 +1,8 @@
 import { describe, expect, it, vi } from 'vitest'
+import type { Dataset } from '../schema/index.ts'
 import { createRuntimeStore, initializeVariables, loadDataset, setVariable } from './store.ts'
 
-const dataset = { id: 'quakes', source: '/data/q.csv' }
+const dataset: Dataset = { id: 'quakes', source: { type: 'csv', url: '/data/q.csv' } }
 
 describe('runtime store', () => {
   it('initializes variables from defaults and updates them', () => {
@@ -21,7 +22,7 @@ describe('runtime store', () => {
     const store = createRuntimeStore(loader)
     await Promise.all([store.dispatch(loadDataset(dataset)), store.dispatch(loadDataset(dataset))])
     expect(loader).toHaveBeenCalledOnce()
-    expect(loader).toHaveBeenCalledWith('/data/q.csv')
+    expect(loader).toHaveBeenCalledWith(dataset.source)
     expect(store.getState().datasets['quakes']).toEqual({ status: 'ready', rows: [{ mag: 1 }] })
   })
 

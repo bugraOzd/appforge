@@ -6,7 +6,7 @@ describe('export and import', () => {
   it('round-trips a document', () => {
     const document = fixtureDocument()
     const json = documentToJson(document)
-    expect(json).toContain('\n  "version": 1,')
+    expect(json).toContain('\n  "version": 2,')
     expect(parseImport(json)).toEqual({ ok: true, document })
   })
 
@@ -34,7 +34,7 @@ describe('export and import', () => {
     const result = parseImport(JSON.stringify({ ...fixtureDocument(), version: 9 }))
     if (result.ok) throw new Error('Expected errors')
     expect(result.errors[0]?.message).toBe(
-      'Unsupported document version 9. This app supports version 1.',
+      'Unsupported document version 9. This app supports versions 1 to 2.',
     )
   })
 })

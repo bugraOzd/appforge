@@ -1,7 +1,7 @@
 import { z } from 'zod'
 
 /** The document version this build reads and writes. */
-export const CURRENT_VERSION = 1
+export const CURRENT_VERSION = 2
 
 const idSchema = z.string().min(1, 'Must not be empty')
 
@@ -9,9 +9,31 @@ const idSchema = z.string().min(1, 'Must not be empty')
 export const cellValueSchema = z.union([z.string(), z.number(), z.boolean(), z.null()])
 export const rowSchema = z.record(z.string(), cellValueSchema)
 
+const urlSchema = z.string().min(1, 'Must not be empty')
+
+/** A CSV file with a header row. A `url` starting with `/` is relative to the app. */
+export const csvSourceSchema = z.object({ type: z.literal('csv'), url: urlSchema }).strict()
+
+/**
+ * A GraphQL endpoint. The first field of the query's result must be a list of
+ * flat objects; each object becomes one row.
+ */
+export const graphqlSourceSchema = z
+  .object({ type: z.literal('graphql'), url: urlSchema, query: z.string().min(1) })
+  .strict()
+
+/**
+ * The `type` is checked on its own first, so an unknown type gets a message
+ * that lists the allowed types instead of a generic "no match".
+ */
+export const datasetSourceSchema = z
+  .object({ type: z.enum(['csv', 'graphql']) })
+  .loose()
+  .pipe(z.discriminatedUnion('type', [csvSourceSchema, graphqlSourceSchema]))
+
 export const datasetSchema = z.object({
   id: idSchema,
-  source: z.string().min(1, 'Must not be empty'),
+  source: datasetSourceSchema,
 })
 
 export const variableTypeSchema = z.enum(['string', 'row'])
@@ -76,6 +98,7 @@ export const appDocumentSchema = z.object({
 
 export type CellValue = z.infer<typeof cellValueSchema>
 export type Row = z.infer<typeof rowSchema>
+export type DatasetSource = z.infer<typeof datasetSourceSchema>
 export type Dataset = z.infer<typeof datasetSchema>
 export type VariableType = z.infer<typeof variableTypeSchema>
 export type VariableValue = z.infer<typeof variableValueSchema>

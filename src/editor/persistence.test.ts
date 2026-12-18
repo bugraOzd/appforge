@@ -9,7 +9,7 @@ import {
   type StorageLike,
 } from './persistence.ts'
 
-const fallback = emptyDocument([{ id: 'sample', source: '/sample.csv' }])
+const fallback = emptyDocument([{ id: 'sample', source: { type: 'csv', url: '/sample.csv' } }])
 
 class MemoryStorage implements StorageLike {
   items = new Map<string, string>()
@@ -34,6 +34,21 @@ describe('autosave storage', () => {
     expect(saveDocument(storage, document, new Date('2026-12-19T10:00:00Z'))).toEqual({ ok: true })
     expect(JSON.parse(storage.items.get(AUTOSAVE_KEY)!).savedAt).toBe('2026-12-19T10:00:00.000Z')
     expect(loadSavedDocument(storage, fallback)).toEqual({ document, autosave: 'on', notice: null })
+  })
+
+  it('opens an autosave written by an earlier version of the app', () => {
+    const storage = new MemoryStorage()
+    const old = {
+      ...fixtureDocument(),
+      version: 1,
+      datasets: [{ id: 'earthquakes', source: '/data/earthquakes.csv' }],
+    }
+    storage.items.set(AUTOSAVE_KEY, JSON.stringify({ savedAt: 'x', document: old }))
+    expect(loadSavedDocument(storage, fallback)).toEqual({
+      document: fixtureDocument(),
+      autosave: 'on',
+      notice: null,
+    })
   })
 
   it('starts with the fallback on the first run', () => {
@@ -66,7 +81,7 @@ describe('autosave storage', () => {
     [
       'an invalid document',
       JSON.stringify({ savedAt: 'x', document: { ...fixtureDocument(), version: 99 } }),
-      'Unsupported document version 99. This app supports version 1.',
+      'Unsupported document version 99. This app supports versions 1 to 2.',
     ],
   ])('falls back and keeps a copy when the saved data is %s', (_case, raw, reason) => {
     const storage = new MemoryStorage()

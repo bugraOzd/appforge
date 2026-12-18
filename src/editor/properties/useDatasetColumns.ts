@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import type { Dataset } from '../../schema/index.ts'
+import type { Dataset, DatasetSource } from '../../schema/index.ts'
 import { useEditorServices } from '../services.ts'
 
 /**
@@ -15,7 +15,7 @@ export function useDatasetColumns(datasets: readonly Dataset[]): string[] | null
 
   useEffect(() => {
     let cancelled = false
-    const keySources = JSON.parse(key) as string[]
+    const keySources = JSON.parse(key) as DatasetSource[]
     Promise.all(keySources.map((source) => loader(source))).then(
       (rowLists) => {
         const columns = new Set<string>()

@@ -2,7 +2,7 @@ import { fireEvent, screen, within } from '@testing-library/react'
 import { act } from 'react'
 import { describe, expect, it } from 'vitest'
 import { fixtureDocument } from '../../runtime/testFixtures.ts'
-import type { AppDocument } from '../../schema/index.ts'
+import type { AppDocument, DatasetSource } from '../../schema/index.ts'
 import { widgetSelected, type EditorStore } from '../store.ts'
 import { renderWithEditor } from '../testUtils.tsx'
 import { PropertyPanel } from './PropertyPanel.tsx'
@@ -82,12 +82,14 @@ describe('PropertyPanel', () => {
     const document: AppDocument = {
       ...fixtureDocument(),
       datasets: [
-        { id: 'earthquakes', source: '/data/earthquakes.csv' },
-        { id: 'stations', source: '/data/stations.csv' },
+        { id: 'earthquakes', source: { type: 'csv', url: '/data/earthquakes.csv' } },
+        { id: 'stations', source: { type: 'csv', url: '/data/stations.csv' } },
       ],
     }
-    const loader = async (source: string) =>
-      source === '/data/stations.csv' ? [{ code: 'ABC', elevation: 12 }] : [{ time: 't', mag: 1 }]
+    const loader = async (source: DatasetSource) =>
+      source.url === '/data/stations.csv'
+        ? [{ code: 'ABC', elevation: 12 }]
+        : [{ time: 't', mag: 1 }]
     const { store } = renderWithEditor(<PropertyPanel />, { document, loader })
     select(store, 'filter')
 
