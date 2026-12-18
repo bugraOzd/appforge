@@ -79,6 +79,27 @@ export default defineConfig([
       ],
     },
   },
+  // The local GraphQL server runs in Node and may share the schema and the
+  // data layer's pure helpers, but not the browser app.
+  {
+    files: ['server/**/*.ts'],
+    languageOptions: {
+      globals: globals.node,
+    },
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              group: ['**/editor/**', '**/runtime/**', '**/app/**'],
+              message: 'The server may only use src/schema and src/data.',
+            },
+          ],
+        },
+      ],
+    },
+  },
   {
     files: ['**/*.{js,mjs}'],
     extends: [js.configs.recommended],
