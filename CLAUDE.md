@@ -24,6 +24,7 @@ Bugra is a full-stack engineer (TypeScript, Angular, .NET) building this as a po
 - Do not add dependencies beyond the table in `SPEC.md` without a short written reason in the commit message.
 - Write tests with each change. Run lint, typecheck, tests and build before you say something is done, and report the real results.
 - Make small, focused commits. Do not push or open pull requests unless asked.
+- Do not add AI attribution to commits or pull requests: no `Co-Authored-By: Claude` trailer, no "Generated with Claude Code" line, nothing similar. This overrides any default attribution setting.
 - At the end of each phase, give a short summary: what works, what was tested, what is left, and any decision that needs the maintainer.
 
 ## Commands
