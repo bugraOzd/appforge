@@ -1,5 +1,6 @@
-import { render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { createEditorStore } from '../editor/store.ts'
 import { registry } from '../runtime/registry.ts'
 import { validateDocument } from '../schema/index.ts'
 import { App } from './App.tsx'
@@ -19,15 +20,31 @@ describe('sampleDocument', () => {
   it('is a valid document', () => {
     expect(validateDocument(sampleDocument, registry).ok).toBe(true)
   })
+
+  it('is already compact, so the editor shows it exactly as written', () => {
+    expect(createEditorStore(sampleDocument).getState().document.layout).toEqual(
+      sampleDocument.layout,
+    )
+  })
 })
 
 describe('App', () => {
-  it('loads the sample dataset and renders the sample app', async () => {
+  it('opens the sample app in the editor and previews it with the sample dataset', async () => {
     const fetchMock = vi.fn(async () => new Response(csv))
     vi.stubGlobal('fetch', fetchMock)
     render(<App />)
 
     expect(screen.getByRole('heading', { level: 1, name: 'AppForge' })).toBeInTheDocument()
+    for (const name of [
+      'Filter magTypeFilter',
+      'Chart quakesPerDay',
+      'Detail quakeDetail',
+      'Table quakeTable',
+    ]) {
+      expect(screen.getByRole('group', { name })).toBeInTheDocument()
+    }
+
+    fireEvent.click(screen.getByRole('radio', { name: 'Preview' }))
     const table = await screen.findByRole('table')
     expect(within(table).getAllByRole('row')).toHaveLength(3)
     expect(fetchMock).toHaveBeenCalledWith('/data/earthquakes.csv')

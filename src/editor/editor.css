@@ -1,0 +1,160 @@
+.af-editor {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  background: #f6f7f9;
+}
+
+.af-navbar h1 {
+  margin: 0;
+  font-size: 1.125rem;
+}
+
+.af-editor-body {
+  display: grid;
+  grid-template-columns: 200px minmax(0, 1fr) 280px;
+  gap: 16px;
+  padding: 16px;
+  flex: 1;
+  align-items: start;
+}
+
+.af-panel {
+  background: #fff;
+  border: 1px solid #dce0e5;
+  border-radius: 4px;
+  padding: 12px;
+  position: sticky;
+  top: 16px;
+}
+
+.af-panel h2 {
+  font-size: 0.875rem;
+  margin: 0 0 8px;
+}
+
+.af-palette ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.af-palette-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 8px;
+  margin-bottom: 6px;
+  border: 1px dashed #abb3bf;
+  border-radius: 4px;
+  cursor: grab;
+}
+
+.af-panel-header {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.af-panel-header h2 {
+  margin: 0;
+}
+
+.af-prop-group {
+  border: 1px solid #dce0e5;
+  border-radius: 4px;
+  margin: 0 0 15px;
+  padding: 8px 10px 0;
+}
+
+.af-prop-group legend {
+  padding: 0 4px;
+}
+
+.af-canvas {
+  position: relative;
+  min-height: 480px;
+  background-color: #fff;
+  background-image:
+    linear-gradient(to right, #eef0f2 1px, transparent 1px),
+    linear-gradient(to bottom, #eef0f2 1px, transparent 1px);
+  background-size: 24px 24px;
+  border: 1px solid #dce0e5;
+  border-radius: 4px;
+  user-select: none;
+}
+
+.af-canvas-empty {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  margin: 0;
+  color: #5f6b7c;
+  pointer-events: none;
+}
+
+.af-card {
+  height: 100%;
+  overflow: hidden;
+  padding: 8px 10px;
+  background: #fff;
+  border: 1px solid #c5cbd3;
+  border-radius: 4px;
+  box-shadow: 0 1px 2px rgb(17 20 24 / 10%);
+  cursor: move;
+}
+
+.af-card:focus-visible {
+  outline: 2px solid #2d72d2;
+  outline-offset: 2px;
+}
+
+.af-card-selected {
+  border-color: #2d72d2;
+  box-shadow: 0 0 0 2px #2d72d2;
+}
+
+.af-card-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.af-card-delete {
+  margin-left: auto;
+}
+
+.af-card-summary {
+  list-style: none;
+  margin: 6px 0 0;
+  padding: 0;
+  color: #404854;
+  font-size: 0.8125rem;
+}
+
+/* react-grid-layout's own CSS positions the resize handle but has no icon. */
+.af-canvas .react-grid-item > .react-resizable-handle::after {
+  content: '';
+  position: absolute;
+  right: 4px;
+  bottom: 4px;
+  width: 8px;
+  height: 8px;
+  border-right: 2px solid #8f99a8;
+  border-bottom: 2px solid #8f99a8;
+}
+
+.af-canvas .react-grid-item:focus-within > .react-resizable-handle {
+  opacity: 1;
+}
+
+.af-canvas .react-grid-placeholder {
+  background: #2d72d2;
+}
+
+.af-preview {
+  padding: 16px;
+}

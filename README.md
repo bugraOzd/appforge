@@ -6,15 +6,20 @@ The editor produces one versioned JSON document. A separate runtime renders the 
 
 ## Status
 
-**Phase 1 (schema and runtime) done.** What exists today:
+**Phase 2 (editor) done.** What exists today:
 
 - A versioned app document defined with zod in `src/schema`, with `migrate` and validation that reports every structural and reference error (dangling datasets, variables and layout entries, duplicate ids, unknown slots, slot and variable type mismatches).
 - A runtime in `src/runtime` that renders a document on a 12-column grid, with its own Redux Toolkit store for variables and datasets.
-- Four minimal widgets registered in `src/runtime/registry.ts`: Filter, Table (sortable, click or keyboard row selection), bar Chart and Detail.
+- Four widgets registered in `src/runtime/registry.ts`: Filter, Table (sortable, click or keyboard row selection), bar Chart and Detail.
 - A CSV dataset loader in `src/data`.
-- A hard-coded sample document (`src/app/sampleDocument.ts`): a magType filter drives the table and the per-day chart, and the selected table row fills the detail panel.
+- An editor in `src/editor`, with its own Redux Toolkit store holding the document:
+  - a palette to add widgets by dragging them onto the canvas or with an Add button;
+  - a canvas (react-grid-layout) where widgets appear as summary cards that can be moved, resized, selected and deleted;
+  - a property panel generated from each widget's zod props schema, with dataset and column pickers;
+  - a Preview mode that renders the current document with the runtime.
+- The editor opens with a sample earthquake explorer (`src/app/sampleDocument.ts`): a magType filter drives the table and the per-day chart, and the selected table row fills the detail panel.
 
-There is no editor yet. Building apps in the browser, undo and redo, import and export, and autosave come in later phases. See [`SPEC.md`](SPEC.md) for the scope and phase plan.
+Not built yet: choosing which variable a widget reads or writes (new widgets start unbound), undo and redo, import and export, and autosave. Edits are lost on reload. See [`SPEC.md`](SPEC.md) for the scope and phase plan.
 
 ## Getting started
 
