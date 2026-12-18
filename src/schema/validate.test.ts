@@ -1,21 +1,25 @@
 import { z } from 'zod'
 import { describe, expect, it } from 'vitest'
 import type { AppDocument } from './document.ts'
+import { humanize } from './plain.ts'
 import { validateDocument } from './validate.ts'
 import type { WidgetContracts } from './widgetContract.ts'
 
 const contracts: WidgetContracts = {
   filter: {
+    label: 'Filter',
     propsSchema: z.object({ dataset: z.string(), field: z.string() }),
     reads: {},
     writes: { value: 'string' },
   },
   table: {
+    label: 'Table',
     propsSchema: z.object({ dataset: z.string(), columns: z.array(z.string()) }),
     reads: { filter: 'string' },
     writes: { selectedRow: 'row' },
   },
   detail: {
+    label: 'Detail',
     propsSchema: z.object({ fields: z.array(z.string()) }),
     reads: { row: 'row' },
     writes: {},
@@ -60,6 +64,13 @@ function errorsFor(input: unknown) {
   return result.errors
 }
 
+describe('humanize', () => {
+  it('turns camelCase keys into words', () => {
+    expect(humanize('filterField')).toBe('Filter field')
+    expect(humanize('dataset')).toBe('Dataset')
+  })
+})
+
 describe('validateDocument', () => {
   it('accepts a valid document', () => {
     const doc = validDocument()
@@ -85,7 +96,7 @@ describe('validateDocument', () => {
     expect(errorsFor(doc)).toEqual([
       {
         path: 'variables.0.default',
-        message: 'Default value does not match variable type "string"',
+        message: 'Variable 1: the default value does not match the variable type "string".',
       },
     ])
   })
@@ -98,10 +109,10 @@ describe('validateDocument', () => {
     doc.layout.push({ i: 'w1', x: 0, y: 10, w: 1, h: 1 })
     expect(errorsFor(doc)).toEqual(
       expect.arrayContaining([
-        { path: 'datasets', message: 'Duplicate dataset id "earthquakes"' },
-        { path: 'variables', message: 'Duplicate variable id "magType"' },
-        { path: 'widgets', message: 'Duplicate widget id "w3"' },
-        { path: 'layout', message: 'Duplicate layout id "w1"' },
+        { path: 'datasets', message: 'Two datasets share the id "earthquakes".' },
+        { path: 'variables', message: 'Two variables share the name "magType".' },
+        { path: 'widgets', message: 'Two widgets share the id "w3".' },
+        { path: 'layout', message: 'The widget "w1" has more than one place on the canvas.' },
       ]),
     )
   })
@@ -115,9 +126,20 @@ describe('validateDocument', () => {
     }
     doc.layout.push({ i: 'ghost', x: 0, y: 10, w: 1, h: 1 })
     expect(errorsFor(doc)).toEqual([
-      { path: 'widgets.1.props.dataset', message: 'Dataset "missing" does not exist' },
-      { path: 'widgets.1.reads.filter', message: 'Variable "nope" does not exist' },
-      { path: 'layout.3.i', message: 'Layout entry refers to missing widget "ghost"' },
+      {
+        path: 'widgets.1.props.dataset',
+        message: 'Table "w2": the dataset "missing" does not exist.',
+        widgetId: 'w2',
+      },
+      {
+        path: 'widgets.1.reads.filter',
+        message: 'Table "w2": the "Filter" input uses the variable "nope", which does not exist.',
+        widgetId: 'w2',
+      },
+      {
+        path: 'layout.3.i',
+        message: 'A canvas position refers to the widget "ghost", which does not exist.',
+      },
     ])
   })
 
@@ -125,7 +147,11 @@ describe('validateDocument', () => {
     const doc = validDocument()
     doc.layout = doc.layout.filter((item) => item.i !== 'w3')
     expect(errorsFor(doc)).toEqual([
-      { path: 'widgets.2', message: 'Widget "w3" has no layout entry' },
+      {
+        path: 'widgets.2',
+        message: 'Detail "w3": it has no place on the canvas.',
+        widgetId: 'w3',
+      },
     ])
   })
 
@@ -134,10 +160,15 @@ describe('validateDocument', () => {
     doc.widgets[0] = { ...doc.widgets[0]!, type: 'map' }
     doc.widgets[2] = { ...doc.widgets[2]!, reads: { selection: 'selectedQuake' } }
     expect(errorsFor(doc)).toEqual([
-      { path: 'widgets.0.type', message: 'Unknown widget type "map"' },
+      {
+        path: 'widgets.0.type',
+        message: 'Widget "w1": the widget type "map" is not known.',
+        widgetId: 'w1',
+      },
       {
         path: 'widgets.2.reads.selection',
-        message: 'Widget type "detail" has no reads slot "selection"',
+        message: 'Detail "w3": there is no input called "selection".',
+        widgetId: 'w3',
       },
     ])
   })
@@ -158,7 +189,9 @@ describe('validateDocument', () => {
     expect(errorsFor(doc)).toEqual([
       {
         path: 'widgets.2.reads.row',
-        message: 'Slot "row" needs a row variable, but "magType" is a string variable',
+        message:
+          'Detail "w3": the "Row" input needs a variable that holds a row, but "magType" holds text.',
+        widgetId: 'w3',
       },
     ])
   })
@@ -166,9 +199,47 @@ describe('validateDocument', () => {
   it('validates widget props with the contract props schema', () => {
     const doc = validDocument()
     doc.widgets[1] = { ...doc.widgets[1]!, props: { dataset: 'earthquakes', columns: 'time' } }
-    const errors = errorsFor(doc)
-    expect(errors).toHaveLength(1)
-    expect(errors[0]?.path).toBe('widgets.1.props.columns')
+    expect(errorsFor(doc)).toEqual([
+      {
+        path: 'widgets.1.props.columns',
+        message: 'Table "w2": the setting "Columns" should be a list.',
+        widgetId: 'w2',
+      },
+    ])
+  })
+
+  it('describes missing settings, bad choices and unknown entries in plain language', () => {
+    const doc = validDocument()
+    doc.widgets[1] = { ...doc.widgets[1]!, props: { dataset: '', columns: [] } }
+    doc.widgets[0] = { ...doc.widgets[0]!, props: { dataset: 'earthquakes' } }
+    const strict: WidgetContracts = {
+      ...contracts,
+      detail: {
+        label: 'Detail',
+        propsSchema: z
+          .object({ fields: z.array(z.string()), mode: z.enum(['list', 'grid']) })
+          .strict(),
+        reads: { row: 'row' },
+        writes: {},
+      },
+    }
+    doc.widgets[2] = { ...doc.widgets[2]!, props: { fields: ['mag'], mode: 'cards', extra: 1 } }
+    const result = validateDocument(doc, strict)
+    if (result.ok) throw new Error('Expected errors')
+    expect(result.errors.map((error) => error.message)).toEqual([
+      'Filter "w1": the setting "Field" is missing.',
+      'Table "w2": no dataset is chosen.',
+      'Detail "w3": the setting "Mode" must be one of "list", "grid".',
+      'Detail "w3": unknown entry "extra" in the settings.',
+    ])
+  })
+
+  it('describes envelope problems by collection and position', () => {
+    const doc = validDocument() as unknown as Record<string, unknown>
+    doc['datasets'] = [{ id: 'earthquakes' }]
+    expect(errorsFor(doc)).toEqual([
+      { path: 'datasets.0.source', message: 'Dataset 1: "source" is missing.' },
+    ])
   })
 
   it('returns all reference errors together', () => {

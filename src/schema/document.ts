@@ -34,7 +34,7 @@ export const variableSchema = z
       ctx.addIssue({
         code: 'custom',
         path: ['default'],
-        message: `Default value does not match variable type "${variable.type}"`,
+        message: `the default value does not match the variable type "${variable.type}"`,
       })
     }
   })

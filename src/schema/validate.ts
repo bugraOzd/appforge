@@ -1,26 +1,59 @@
 import type { z } from 'zod'
 import { appDocumentSchema, type AppDocument, type VariableType } from './document.ts'
 import { migrate } from './migrate.ts'
-import type { WidgetContracts } from './widgetContract.ts'
+import { humanize, plainIssue, variableNoun } from './plain.ts'
+import type { WidgetContract, WidgetContracts } from './widgetContract.ts'
 
 export interface ValidationError {
   /** Dotted location in the document, e.g. `widgets.1.reads.filter`. Empty for the root. */
   path: string
+  /** A plain-language sentence that says where the problem is and what it is. */
   message: string
+  /** The widget the problem belongs to, if any, so an editor can point at it. */
+  widgetId?: string
 }
 
 export type ValidationResult =
   { ok: true; document: AppDocument } | { ok: false; errors: ValidationError[] }
 
+const collectionNames: Record<string, string> = {
+  datasets: 'Dataset',
+  variables: 'Variable',
+  layout: 'Layout entry',
+  widgets: 'Widget',
+}
+
 function formatPath(path: readonly PropertyKey[]): string {
   return path.map(String).join('.')
 }
 
-function issuesToErrors(issues: readonly z.core.$ZodIssue[], prefix: readonly PropertyKey[] = []) {
-  return issues.map((issue) => ({
-    path: formatPath([...prefix, ...issue.path]),
-    message: issue.message,
-  }))
+function sentence(text: string): string {
+  return text.endsWith('.') ? text : `${text}.`
+}
+
+/** Errors from parsing the document envelope, e.g. `Dataset 2: "source" is missing.` */
+function envelopeErrors(issues: readonly z.core.$ZodIssue[]): ValidationError[] {
+  return issues.map((issue) => {
+    const [collection, index, ...rest] = issue.path
+    const name = typeof collection === 'string' ? collectionNames[collection] : undefined
+    let where = 'The document'
+    let keys: PropertyKey[] = [...issue.path]
+    if (name !== undefined && typeof index === 'number') {
+      where = `${name} ${index + 1}`
+      keys = rest
+    }
+    const subject = keys.length > 0 ? `"${keys.map(String).join('.')}"` : 'it'
+    return {
+      path: formatPath(issue.path),
+      message: sentence(`${where}: ${plainIssue(issue, subject)}`),
+    }
+  })
+}
+
+/** `the setting "Group by → Field"` for a props path. */
+function settingSubject(keys: readonly PropertyKey[]): string {
+  if (keys.length === 0) return 'the settings'
+  return `the setting "${keys.map((key) => (typeof key === 'number' ? String(key + 1) : humanize(String(key)))).join(' → ')}"`
 }
 
 function findDuplicates(ids: readonly string[]): Set<string> {
@@ -33,6 +66,8 @@ function findDuplicates(ids: readonly string[]): Set<string> {
   return duplicates
 }
 
+const slotNoun = { reads: 'input', writes: 'output' } as const
+
 /**
  * Migrates, parses and cross-checks a document. Returns every error found,
  * not just the first, so the UI can show a complete list.
@@ -43,38 +78,34 @@ export function validateDocument(input: unknown, contracts: WidgetContracts): Va
     return { ok: false, errors: [{ path: 'version', message: migrated.message }] }
   }
 
-  const parsed = appDocumentSchema.safeParse(migrated.document)
-  if (!parsed.success) {
-    return { ok: false, errors: issuesToErrors(parsed.error.issues) }
-  }
+  const parsed = appDocumentSchema.safeParse(migrated.document, { reportInput: true })
+  if (!parsed.success) return { ok: false, errors: envelopeErrors(parsed.error.issues) }
 
   const doc = parsed.data
   const errors: ValidationError[] = []
 
-  const reportDuplicates = (ids: string[], collection: string, label: string) => {
-    for (const id of findDuplicates(ids)) {
-      errors.push({ path: collection, message: `Duplicate ${label} id "${id}"` })
-    }
+  const reportDuplicates = (ids: string[], collection: string, text: (id: string) => string) => {
+    for (const id of findDuplicates(ids)) errors.push({ path: collection, message: text(id) })
   }
   reportDuplicates(
     doc.datasets.map((d) => d.id),
     'datasets',
-    'dataset',
+    (id) => `Two datasets share the id "${id}".`,
   )
   reportDuplicates(
     doc.variables.map((v) => v.id),
     'variables',
-    'variable',
+    (id) => `Two variables share the name "${id}".`,
   )
   reportDuplicates(
     doc.widgets.map((w) => w.id),
     'widgets',
-    'widget',
+    (id) => `Two widgets share the id "${id}".`,
   )
   reportDuplicates(
     doc.layout.map((l) => l.i),
     'layout',
-    'layout',
+    (id) => `The widget "${id}" has more than one place on the canvas.`,
   )
 
   const datasetIds = new Set(doc.datasets.map((d) => d.id))
@@ -84,20 +115,33 @@ export function validateDocument(input: unknown, contracts: WidgetContracts): Va
 
   doc.widgets.forEach((widget, index) => {
     const base = `widgets.${index}`
-    const contract = Object.hasOwn(contracts, widget.type) ? contracts[widget.type] : undefined
+    const contract: WidgetContract | undefined = Object.hasOwn(contracts, widget.type)
+      ? contracts[widget.type]
+      : undefined
+    const name = `${contract?.label ?? 'Widget'} "${widget.id}"`
+    const report = (path: string, text: string) =>
+      errors.push({ path, message: sentence(`${name}: ${text}`), widgetId: widget.id })
+
     if (!contract) {
-      errors.push({ path: `${base}.type`, message: `Unknown widget type "${widget.type}"` })
+      report(`${base}.type`, `the widget type "${widget.type}" is not known`)
       return
     }
 
-    const props = contract.propsSchema.safeParse(widget.props)
+    const props = contract.propsSchema.safeParse(widget.props, { reportInput: true })
     if (!props.success) {
-      errors.push(...issuesToErrors(props.error.issues, ['widgets', index, 'props']))
+      for (const issue of props.error.issues) {
+        report(
+          formatPath(['widgets', index, 'props', ...issue.path]),
+          plainIssue(issue, settingSubject(issue.path)),
+        )
+      }
     }
 
     const dataset = widget.props['dataset']
-    if (typeof dataset === 'string' && !datasetIds.has(dataset)) {
-      errors.push({ path: `${base}.props.dataset`, message: `Dataset "${dataset}" does not exist` })
+    if (dataset === '') {
+      report(`${base}.props.dataset`, 'no dataset is chosen')
+    } else if (typeof dataset === 'string' && !datasetIds.has(dataset)) {
+      report(`${base}.props.dataset`, `the dataset "${dataset}" does not exist`)
     }
 
     const checkBindings = (kind: 'reads' | 'writes') => {
@@ -105,37 +149,33 @@ export function validateDocument(input: unknown, contracts: WidgetContracts): Va
       for (const [slot, variableId] of Object.entries(widget[kind] ?? {})) {
         const path = `${base}.${kind}.${slot}`
         const slotType = Object.hasOwn(slots, slot) ? slots[slot] : undefined
+        const slotName = `the "${humanize(slot)}" ${slotNoun[kind]}`
         if (!slotType) {
-          errors.push({
-            path,
-            message: `Widget type "${widget.type}" has no ${kind} slot "${slot}"`,
-          })
+          report(path, `there is no ${slotNoun[kind]} called "${slot}"`)
           continue
         }
         const variableType = variableTypes.get(variableId)
         if (!variableType) {
-          errors.push({ path, message: `Variable "${variableId}" does not exist` })
+          report(path, `${slotName} uses the variable "${variableId}", which does not exist`)
         } else if (variableType !== slotType) {
-          errors.push({
+          report(
             path,
-            message: `Slot "${slot}" needs a ${slotType} variable, but "${variableId}" is a ${variableType} variable`,
-          })
+            `${slotName} needs a variable that holds ${variableNoun(slotType)}, but "${variableId}" holds ${variableNoun(variableType)}`,
+          )
         }
       }
     }
     checkBindings('reads')
     checkBindings('writes')
 
-    if (!layoutIds.has(widget.id)) {
-      errors.push({ path: base, message: `Widget "${widget.id}" has no layout entry` })
-    }
+    if (!layoutIds.has(widget.id)) report(base, 'it has no place on the canvas')
   })
 
   doc.layout.forEach((item, index) => {
     if (!widgetIds.has(item.i)) {
       errors.push({
         path: `layout.${index}.i`,
-        message: `Layout entry refers to missing widget "${item.i}"`,
+        message: `A canvas position refers to the widget "${item.i}", which does not exist.`,
       })
     }
   })

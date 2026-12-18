@@ -125,8 +125,8 @@ describe('AppRuntime', () => {
     expect(alert).not.toBeNull()
     const items = within(alert as HTMLElement).getAllByRole('listitem')
     expect(items.map((item) => item.textContent)).toEqual([
-      'widgets.1.reads.filter: Variable "missing" does not exist',
-      'widgets.3: Widget "detail" has no layout entry',
+      'Table "table": the "Filter" input uses the variable "missing", which does not exist. widgets.1.reads.filter',
+      'Detail "detail": it has no place on the canvas. widgets.3',
     ])
   })
 

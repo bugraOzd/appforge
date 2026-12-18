@@ -95,3 +95,24 @@
   clip-path: inset(50%);
   white-space: nowrap;
 }
+
+.af-problems {
+  margin: 0;
+  padding-left: 1.25rem;
+}
+
+.af-problem-path {
+  color: #5f6b7c;
+  font-size: 0.75rem;
+}
+
+.af-problem-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  text-decoration: underline;
+  cursor: pointer;
+}

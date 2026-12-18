@@ -5,7 +5,6 @@ import { registry } from '../../runtime/registry.ts'
 import {
   defaultValueFor,
   describeProps,
-  humanize,
   matchVariant,
   setKey,
   type PropField,
@@ -78,11 +77,6 @@ describe('describeProps', () => {
 })
 
 describe('helpers', () => {
-  it('humanizes camelCase keys', () => {
-    expect(humanize('filterField')).toBe('Filter field')
-    expect(humanize('dataset')).toBe('Dataset')
-  })
-
   it('sets and removes keys without mutating', () => {
     const original = { a: 1, b: 2 }
     expect(setKey(original, 'c', 3)).toEqual({ a: 1, b: 2, c: 3 })

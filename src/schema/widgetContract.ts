@@ -7,6 +7,8 @@ import type { VariableType } from './document.ts'
  * schema never imports the runtime.
  */
 export interface WidgetContract {
+  /** Name shown to users, e.g. "Table". */
+  label: string
   propsSchema: z.ZodType
   /** Input slots and the variable type each one accepts. */
   reads: Readonly<Record<string, VariableType>>

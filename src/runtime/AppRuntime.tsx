@@ -10,6 +10,7 @@ import {
   type VariableValue,
   type Widget,
 } from '../schema/index.ts'
+import { ProblemList } from './ProblemList.tsx'
 import { GRID_COLUMNS, GRID_GAP, ROW_HEIGHT, gridItemStyle } from './grid.ts'
 import { RuntimeContext, useRuntimeDispatch, useRuntimeSelector } from './hooks.ts'
 import { registry } from './registry.ts'
@@ -36,15 +37,7 @@ export function AppRuntime({ document, loader = defaultLoader }: AppRuntimeProps
 function ValidationErrors({ errors }: { errors: readonly ValidationError[] }) {
   return (
     <Callout intent="danger" title="This app document has problems">
-      <ul>
-        {errors.map((error, index) => (
-          <li key={index}>
-            {error.path ? <code>{error.path}</code> : null}
-            {error.path ? ': ' : null}
-            {error.message}
-          </li>
-        ))}
-      </ul>
+      <ProblemList problems={errors} />
     </Callout>
   )
 }

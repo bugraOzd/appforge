@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { propHints } from '../../runtime/propHints.ts'
+import { humanize } from '../../schema/index.ts'
 
 interface FieldBase {
   key: string
@@ -28,12 +29,6 @@ export type PropField =
   | (FieldBase & { kind: 'choice'; options: ChoiceOption[] })
   | (FieldBase & { kind: 'group'; fields: PropField[] })
   | (FieldBase & { kind: 'variant'; variants: Variant[] })
-
-/** `filterField` -> `Filter field`. */
-export function humanize(key: string): string {
-  const words = key.replace(/([a-z0-9])([A-Z])/g, '$1 $2').toLowerCase()
-  return words.charAt(0).toUpperCase() + words.slice(1)
-}
 
 function literalValues(schema: z.ZodType): string[] | null {
   if (schema instanceof z.ZodLiteral) {
