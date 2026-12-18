@@ -1,5 +1,7 @@
-import { fireEvent, screen, within } from '@testing-library/react'
-import { describe, expect, it } from 'vitest'
+import { fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { fixtureDocument } from '../runtime/testFixtures.ts'
+import { documentToJson } from './fileTransfer.ts'
 import { Editor } from './Editor.tsx'
 import { renderWithEditor } from './testUtils.tsx'
 
@@ -125,5 +127,65 @@ describe('Editor', () => {
     expect(store.getState().document.widgets).toEqual([])
     fireEvent.click(screen.getByRole('button', { name: 'Undo' }))
     expect(store.getState().document.widgets).toHaveLength(4)
+  })
+
+  describe('export and import', () => {
+    afterEach(() => {
+      vi.restoreAllMocks()
+    })
+
+    function chooseFile(name: string, text: string) {
+      const input = screen.getByLabelText('App file to import')
+      fireEvent.change(input, { target: { files: [new File([text], name)] } })
+    }
+
+    it('downloads the document as JSON', async () => {
+      let exported: Blob | undefined
+      URL.createObjectURL = vi.fn((blob: Blob) => {
+        exported = blob
+        return 'blob:app'
+      })
+      URL.revokeObjectURL = vi.fn()
+      const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
+      renderWithEditor(<Editor />)
+
+      fireEvent.click(screen.getByRole('button', { name: 'Export' }))
+      expect(click).toHaveBeenCalledTimes(1)
+      expect((click.mock.contexts[0] as HTMLAnchorElement).download).toBe('appforge-app.json')
+      expect(JSON.parse(await exported!.text())).toEqual(fixtureDocument())
+    })
+
+    it('imports a valid file, and the import can be undone', async () => {
+      const { store } = renderWithEditor(<Editor />)
+      const imported = fixtureDocument()
+      imported.widgets = imported.widgets.filter((widget) => widget.id === 'filter')
+      imported.layout = imported.layout.filter((item) => item.i === 'filter')
+
+      chooseFile('mine.json', documentToJson(imported))
+      await waitFor(() => expect(store.getState().document.widgets).toHaveLength(1))
+      fireEvent.click(screen.getByRole('button', { name: 'Undo' }))
+      expect(store.getState().document.widgets).toHaveLength(4)
+    })
+
+    it('lists the problems of an invalid file and keeps the current app', async () => {
+      const { store } = renderWithEditor(<Editor />)
+      const before = store.getState().document
+      const broken = fixtureDocument()
+      broken.widgets[3]!.reads = { row: 'gone' }
+
+      chooseFile('broken.json', JSON.stringify(broken))
+      expect(await screen.findByText("This file can't be imported")).toBeInTheDocument()
+      expect(screen.getByText('broken.json')).toBeInTheDocument()
+      expect(
+        screen.getByText(
+          'Detail "detail": the "Row" input uses the variable "gone", which does not exist.',
+        ),
+      ).toBeInTheDocument()
+      expect(store.getState().document).toBe(before)
+
+      fireEvent.click(screen.getByRole('button', { name: 'OK' }))
+      chooseFile('notes.txt', 'hello')
+      expect(await screen.findByText(/This file is not valid JSON/)).toBeInTheDocument()
+    })
   })
 })

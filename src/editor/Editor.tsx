@@ -12,6 +12,7 @@ import { useRef, useState } from 'react'
 import { ProblemList } from '../runtime/ProblemList.tsx'
 import { AppRuntime } from '../runtime/AppRuntime.tsx'
 import { Canvas } from './canvas/Canvas.tsx'
+import { FileActions } from './FileActions.tsx'
 import { redo, undo } from './history.ts'
 import { useEditorDispatch, useEditorSelector } from './hooks.ts'
 import { PaletteDragContext } from './paletteDrag.ts'
@@ -68,6 +69,7 @@ export function Editor() {
               onClick={() => dispatch(redo())}
             />
           </Tooltip>
+          <FileActions />
           <Button
             className="af-new-app"
             variant="minimal"
