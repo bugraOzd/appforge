@@ -6,20 +6,24 @@ The editor produces one versioned JSON document. A separate runtime renders the 
 
 ## Status
 
-**Phase 2 (editor) done.** What exists today:
+**Phase 3 (bindings and chart) done.** What exists today:
 
-- A versioned app document defined with zod in `src/schema`, with `migrate` and validation that reports every structural and reference error (dangling datasets, variables and layout entries, duplicate ids, unknown slots, slot and variable type mismatches).
+- A versioned app document defined with zod in `src/schema`, with `migrate` and validation that reports every structural and reference error (dangling datasets, variables and layout entries, duplicate ids, unknown slots, slot and variable type mismatches) as a plain-language sentence naming the widget it is about.
 - A runtime in `src/runtime` that renders a document on a 12-column grid, with its own Redux Toolkit store for variables and datasets.
-- Four widgets registered in `src/runtime/registry.ts`: Filter, Table (sortable, click or keyboard row selection), bar Chart and Detail.
+- Four widgets registered in `src/runtime/registry.ts`: Filter, Table (sortable, click or keyboard row selection), bar Chart (count or average per group, optionally bucketed by day) and Detail. A widget that is not configured yet says which setting it needs.
 - A CSV dataset loader in `src/data`.
 - An editor in `src/editor`, with its own Redux Toolkit store holding the document:
   - a palette to add widgets by dragging them onto the canvas or with an Add button;
   - a canvas (react-grid-layout) where widgets appear as summary cards that can be moved, resized, selected and deleted;
   - a property panel generated from each widget's zod props schema, with dataset and column pickers;
+  - connections: each widget's read and write slots can be bound to a variable of the matching type, and new variables can be created from there;
+  - a variables list showing where each variable is used;
+  - a list of validation problems above the canvas that links to the widget each one is about;
+  - a New app action that starts from an empty canvas (the sample dataset stays available);
   - a Preview mode that renders the current document with the runtime.
-- The editor opens with a sample earthquake explorer (`src/app/sampleDocument.ts`): a magType filter drives the table and the per-day chart, and the selected table row fills the detail panel.
+- The editor opens with a sample earthquake explorer (`src/app/sampleDocument.ts`): a magType filter drives the table and the per-day chart, and the selected table row fills the detail panel. The same app can be built from New app using only the UI; an automated test does exactly that.
 
-Not built yet: choosing which variable a widget reads or writes (new widgets start unbound), undo and redo, import and export, and autosave. Edits are lost on reload. See [`SPEC.md`](SPEC.md) for the scope and phase plan.
+Not built yet: undo and redo, import and export, and autosave. Edits are lost on reload. See [`SPEC.md`](SPEC.md) for the scope and phase plan.
 
 ## Getting started
 
