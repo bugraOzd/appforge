@@ -197,20 +197,35 @@ export const {
 
 export type EditorMode = 'edit' | 'preview'
 
+/** Whether the latest document is in browser storage. */
+export interface SaveState {
+  status: 'saved' | 'pending' | 'error' | 'off'
+  /** Why saving failed, for `error`. */
+  reason?: string
+}
+
 export interface EditorUiState {
   selectedWidgetId: string | null
   mode: EditorMode
+  save: SaveState
 }
 
 const editorSlice = createSlice({
   name: 'editor',
-  initialState: { selectedWidgetId: null, mode: 'edit' } as EditorUiState,
+  initialState: {
+    selectedWidgetId: null,
+    mode: 'edit',
+    save: { status: 'saved' },
+  } as EditorUiState,
   reducers: {
     widgetSelected: (state, action: PayloadAction<string | null>) => {
       state.selectedWidgetId = action.payload
     },
     modeChanged: (state, action: PayloadAction<EditorMode>) => {
       state.mode = action.payload
+    },
+    saveStatusChanged: (state, action: PayloadAction<SaveState>) => {
+      state.save = action.payload
     },
   },
   extraReducers: (builder) => {
@@ -227,7 +242,7 @@ const editorSlice = createSlice({
   },
 })
 
-export const { widgetSelected, modeChanged } = editorSlice.actions
+export const { widgetSelected, modeChanged, saveStatusChanged } = editorSlice.actions
 
 export interface EditorState {
   /** The document being edited: the present of the undo history. */
@@ -291,10 +306,17 @@ function editorReducer(state: EditorState, action: UnknownAction): EditorState {
   return { document, editor: selection, history }
 }
 
-export function createEditorStore(initialDocument: AppDocument) {
+export function createEditorStore(
+  initialDocument: AppDocument,
+  { autosave = 'on' }: { autosave?: 'on' | 'off' } = {},
+) {
   const preloadedState: EditorState = {
     document: { ...initialDocument, layout: compactLayout(initialDocument.layout) },
-    editor: { selectedWidgetId: null, mode: 'edit' },
+    editor: {
+      selectedWidgetId: null,
+      mode: 'edit',
+      save: { status: autosave === 'on' ? 'saved' : 'off' },
+    },
     history: initialHistory,
   }
   return configureStore({

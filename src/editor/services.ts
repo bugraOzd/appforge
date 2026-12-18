@@ -1,10 +1,13 @@
 import { createContext, useContext } from 'react'
 import type { DatasetLoader } from '../data/types.ts'
+import type { StorageLike } from './persistence.ts'
 
 /** Services the editor needs from the app shell. */
 export interface EditorServices {
   /** Shared with preview, so a dataset is fetched once. */
   loader: DatasetLoader
+  /** Where autosave writes, or null for no autosave (storage unavailable, or tests). */
+  storage: StorageLike | null
 }
 
 export const EditorServicesContext = createContext<EditorServices | null>(null)

@@ -2,6 +2,7 @@ import {
   Alert,
   Button,
   Callout,
+  Icon,
   Navbar,
   NavbarGroup,
   NavbarHeading,
@@ -16,12 +17,15 @@ import { FileActions } from './FileActions.tsx'
 import { redo, undo } from './history.ts'
 import { useEditorDispatch, useEditorSelector } from './hooks.ts'
 import { PaletteDragContext } from './paletteDrag.ts'
+import type { StartupNotice as StartupNoticeData } from './persistence.ts'
 import { useDocumentProblems } from './problems.ts'
 import { Palette } from './palette/Palette.tsx'
 import { PropertyPanel } from './properties/PropertyPanel.tsx'
 import { useEditorServices } from './services.ts'
 import { documentReplaced, emptyDocument, modeChanged, widgetSelected } from './store.ts'
+import { StartupNotice } from './StartupNotice.tsx'
 import { shortcutLabel, useUndoShortcuts } from './undoShortcuts.ts'
+import { useAutosave } from './useAutosave.ts'
 import { VariablesPanel } from './variables/VariablesPanel.tsx'
 import './editor.css'
 
@@ -30,8 +34,13 @@ const modes = [
   { label: 'Preview', value: 'preview' },
 ] as const
 
+interface EditorProps {
+  /** Shown once at the top, e.g. when the autosaved app could not be opened. */
+  startupNotice?: StartupNoticeData | null
+}
+
 /** The editor: palette, canvas and property panel, or a preview of the app. */
-export function Editor() {
+export function Editor({ startupNotice = null }: EditorProps) {
   const dispatch = useEditorDispatch()
   const mode = useEditorSelector((state) => state.editor.mode)
   const document = useEditorSelector((state) => state.document)
@@ -41,6 +50,8 @@ export function Editor() {
   const canUndo = useEditorSelector((state) => state.history.past.length > 0)
   const canRedo = useEditorSelector((state) => state.history.future.length > 0)
   useUndoShortcuts(mode === 'edit')
+  useAutosave()
+  const [notice, setNotice] = useState(startupNotice)
 
   return (
     <div className="af-editor">
@@ -51,6 +62,7 @@ export function Editor() {
           </NavbarHeading>
         </NavbarGroup>
         <NavbarGroup align="end">
+          <SaveStatus />
           <Tooltip content={`Undo (${shortcutLabel('undo')})`} disabled={!canUndo}>
             <Button
               variant="minimal"
@@ -86,6 +98,7 @@ export function Editor() {
           />
         </NavbarGroup>
       </Navbar>
+      {notice ? <StartupNotice notice={notice} onDismiss={() => setNotice(null)} /> : null}
       {mode === 'edit' ? (
         <PaletteDragContext value={draggedTypeRef}>
           <div className="af-editor-body">
@@ -130,6 +143,23 @@ export function Editor() {
         </p>
       </Alert>
     </div>
+  )
+}
+
+/** Whether the latest changes are saved in this browser. */
+function SaveStatus() {
+  const save = useEditorSelector((state) => state.editor.save)
+  return (
+    <span className="af-save-status" role="status">
+      {save.status === 'saved' ? 'Saved in this browser' : null}
+      {save.status === 'pending' ? 'Saving…' : null}
+      {save.status === 'off' ? 'Autosave off' : null}
+      {save.status === 'error' ? (
+        <>
+          <Icon icon="warning-sign" intent="warning" /> Not saved: {save.reason}
+        </>
+      ) : null}
+    </span>
   )
 }
 

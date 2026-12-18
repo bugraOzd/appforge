@@ -5,23 +5,26 @@ import type { DatasetLoader } from '../data/types.ts'
 import { fixtureDocument, fixtureRows } from '../runtime/testFixtures.ts'
 import type { AppDocument } from '../schema/index.ts'
 import { PaletteDragContext } from './paletteDrag.ts'
+import type { StorageLike } from './persistence.ts'
 import { EditorServicesContext } from './services.ts'
 import { createEditorStore } from './store.ts'
 
 interface Options {
   document?: AppDocument
   loader?: DatasetLoader
+  /** Autosave target; none by default. */
+  storage?: StorageLike | null
 }
 
 /** Renders editor UI with its own store and a fake dataset loader. */
 export function renderWithEditor(
   ui: ReactNode,
-  { document = fixtureDocument(), loader = async () => fixtureRows }: Options = {},
+  { document = fixtureDocument(), loader = async () => fixtureRows, storage = null }: Options = {},
 ) {
-  const store = createEditorStore(document)
+  const store = createEditorStore(document, { autosave: storage === null ? 'off' : 'on' })
   const result = render(
     <Provider store={store}>
-      <EditorServicesContext value={{ loader }}>
+      <EditorServicesContext value={{ loader, storage }}>
         <PaletteDragContext value={createRef<string | null>()}>{ui}</PaletteDragContext>
       </EditorServicesContext>
     </Provider>,

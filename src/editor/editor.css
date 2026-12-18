@@ -210,3 +210,18 @@
 .af-muted {
   color: #5f6b7c;
 }
+
+.af-save-status {
+  margin-right: 12px;
+  color: #5f6b7c;
+  font-size: 0.8125rem;
+}
+
+.af-startup-notice {
+  margin: 16px 16px 0;
+  width: auto;
+}
+
+.af-startup-notice > .bp6-button {
+  float: right;
+}
