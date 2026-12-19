@@ -101,6 +101,13 @@ const properties = (page) => page.getByRole('complementary', { name: 'Properties
  * target is the middle of the widget's default size (`w` x `h` cells).
  */
 async function dragWidget(page, label, { column, row, w, h }) {
+  // Settings low in a tall property panel (such as "Add filter") scroll the
+  // page; the target cell may then be above the screen. Start from the top.
+  await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'smooth' }))
+  await pause(page, 400)
+  const source = page.locator('.af-palette-item', { hasText: label })
+  await source.hover()
+  await pause(page, 300)
   const canvas = page.getByRole('region', { name: 'Canvas' })
   const box = await canvas.boundingBox()
   const gap = 12
@@ -110,9 +117,6 @@ async function dragWidget(page, label, { column, row, w, h }) {
     x: box.x + column * (columnWidth + gap) + (w * columnWidth + (w - 1) * gap) / 2,
     y: box.y + row * (rowHeight + gap) + (h * rowHeight + (h - 1) * gap) / 2,
   }
-  const source = page.locator('.af-palette-item', { hasText: label })
-  await source.hover()
-  await pause(page, 300)
   // The real mouse in small steps, like a person: react-grid-layout shows its
   // drop preview on dragover and needs it rendered before the drop.
   await page.mouse.down()

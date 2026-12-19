@@ -8,7 +8,7 @@ The editor produces one versioned JSON document. A separate runtime renders the 
 
 ![Building the earthquake explorer from an empty canvas, then using it in Preview](docs/demo.gif)
 
-The recording above is scripted, not a person using the app: `npm run record-demo` drives the production build in Chrome through the same steps a user takes (drag four widgets in, configure them, connect them with two variables, preview), at a pace that is easy to follow. It takes 49 seconds.
+The recording above is scripted, not a person using the app: `npm run record-demo` drives the production build in Chrome through the same steps a user takes (drag four widgets in, configure them, connect them with two variables, preview), at a pace that is easy to follow. It takes 51 seconds.
 
 ## What it does
 
