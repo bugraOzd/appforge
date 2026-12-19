@@ -63,7 +63,7 @@ describe('PropertyPanel', () => {
 
     const measure = screen.getByRole('group', { name: 'Measure' })
     fireEvent.change(within(measure).getByRole('combobox', { name: 'Type' }), {
-      target: { value: '1' },
+      target: { value: '2' },
     })
     expect(propsOf(store, 'chart')?.measure).toEqual({ avg: '' })
 

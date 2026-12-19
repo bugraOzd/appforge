@@ -46,14 +46,25 @@ describe('describeProps', () => {
       kind: 'choice',
       label: 'Bucket',
       optional: true,
-      options: [{ value: 'day', label: 'day' }],
+      options: [
+        { value: 'day', label: 'day' },
+        { value: 'week', label: 'week' },
+        { value: 'month', label: 'month' },
+      ],
     })
 
     const measure = field(fields, 'measure')
     if (measure.kind !== 'variant') throw new Error('expected a variant')
-    expect(measure.variants.map((variant) => variant.label)).toEqual(['Count', 'Average'])
+    expect(measure.variants.map((variant) => variant.label)).toEqual([
+      'Count',
+      'Sum',
+      'Average',
+      'Minimum',
+      'Maximum',
+    ])
     expect(matchVariant(measure.variants, 'count')).toBe(0)
-    expect(matchVariant(measure.variants, { avg: 'mag' })).toBe(1)
+    expect(matchVariant(measure.variants, { sum: 'mag' })).toBe(1)
+    expect(matchVariant(measure.variants, { avg: 'mag' })).toBe(2)
     expect(matchVariant(measure.variants, 42)).toBe(-1)
     expect(defaultValueFor(measure)).toBe('count')
   })

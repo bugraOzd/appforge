@@ -1,6 +1,12 @@
 import { useMemo } from 'react'
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
-import { aggregate, type GroupBy, type Measure } from '../../aggregate.ts'
+import {
+  aggregate,
+  describeMeasure,
+  measureParts,
+  type GroupBy,
+  type Measure,
+} from '../../aggregate.ts'
 import type { WidgetComponentProps } from '../../widgetTypes.ts'
 import { ConfigureHint } from '../ConfigureHint.tsx'
 import { EmptyState } from '../EmptyState.tsx'
@@ -9,8 +15,8 @@ import { formatMeasure } from './format.ts'
 import type { ChartProps } from './index.ts'
 
 function describe(groupBy: GroupBy, measure: Measure): string {
-  const what = measure === 'count' ? 'Count' : `Average ${measure.avg}`
-  return `${what} per ${groupBy.bucket === 'day' ? `day of ${groupBy.field}` : groupBy.field}`
+  const per = groupBy.bucket === undefined ? groupBy.field : `${groupBy.bucket} of ${groupBy.field}`
+  return `${describeMeasure(measure)} per ${per}`
 }
 
 export function ChartWidget({ props, rows, inputs, reads }: WidgetComponentProps<ChartProps>) {
@@ -24,8 +30,8 @@ export function ChartWidget({ props, rows, inputs, reads }: WidgetComponentProps
   )
 
   if (props.groupBy.field === '') return <ConfigureHint title="Choose a column to group by" />
-  if (props.measure !== 'count' && props.measure.avg === '') {
-    return <ConfigureHint title="Choose a column to average" />
+  if (measureParts(props.measure).field === '') {
+    return <ConfigureHint title="Choose a column to measure" />
   }
 
   const title = describe(props.groupBy, props.measure)

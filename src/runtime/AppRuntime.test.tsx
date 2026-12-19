@@ -146,7 +146,7 @@ describe('AppRuntime', () => {
     }
   })
 
-  it('asks for the column to average', async () => {
+  it('asks for the column to measure', async () => {
     const doc = fixtureDocument()
     doc.widgets[2]!.props = {
       dataset: 'earthquakes',
@@ -154,7 +154,7 @@ describe('AppRuntime', () => {
       measure: { avg: '' },
     }
     render(<AppRuntime document={doc} loader={loader} />)
-    expect(await screen.findByText('Choose a column to average')).toBeInTheDocument()
+    expect(await screen.findByText('Choose a column to measure')).toBeInTheDocument()
   })
 
   it('says when the filter leaves the chart without data', async () => {
