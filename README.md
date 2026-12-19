@@ -18,7 +18,7 @@ The recording above is scripted, not a person using the app: `npm run record-dem
   - a property panel generated from each widget's zod props schema, with dataset and column pickers;
   - connections: each widget's read and write slots can be bound to a variable of the matching type, and new variables can be created from there;
   - a variables list showing where each variable is used;
-  - a datasets list that switches a dataset between the CSV file and a GraphQL endpoint, and shows whether it loads;
+  - a datasets list to add, rename and remove datasets, change where each one's rows come from and how its CSV is read, and see whether it loads (see [Data sources](#data-sources));
   - a list of validation problems above the canvas that links to the widget each one is about;
   - a New app action that starts from an empty canvas (the sample dataset stays available);
   - undo and redo (buttons, Ctrl/Cmd+Z and Ctrl/Cmd+Shift+Z), where quick edits to one widget's settings count as one step;
@@ -26,8 +26,8 @@ The recording above is scripted, not a person using the app: `npm run record-dem
   - autosave to the browser's `localStorage`. A reload restores the work. If the saved data cannot be read, the sample app opens with an explanation, and the unreadable data is kept under a separate key;
   - a Preview mode that renders the current document with the runtime.
 - **Four widgets**, registered in `src/runtime/registry.ts`: Filter, Table (sortable and virtualized, so only the rows in view are rendered), bar Chart (count or average per group, optionally bucketed by day) and Detail. A widget that is not configured yet says which setting it needs.
-- **Document** (`src/schema`): a versioned zod schema with `migrate` (which upgrades version 1 documents to the current version 2) and validation that reports every structural and reference error (dangling datasets, variables and layout entries, duplicate ids, unknown slots, slot and variable type mismatches) as a plain-language sentence naming the widget it is about.
-- **Data** (`src/data`): CSV files and GraphQL endpoints (through urql) behind one loader interface. The runtime does not know which one a dataset uses. A local GraphQL server in `server/` (graphql-yoga) serves the same earthquake data; see [GraphQL source](#graphql-source-local-only).
+- **Document** (`src/schema`): a versioned zod schema with `migrate` (which upgrades version 1 and 2 documents to the current version 3) and validation that reports every structural and reference error (dangling datasets, variables and layout entries, duplicate ids, unknown slots, slot and variable type mismatches) as a plain-language sentence naming the widget it is about.
+- **Data** (`src/data`): CSV files and JSON at a URL, CSV files uploaded or pasted into the browser, and GraphQL endpoints (through urql), all behind one loader interface. The runtime does not know which one a dataset uses. A local GraphQL server in `server/` (graphql-yoga) serves the same earthquake data; see [GraphQL source](#graphql-source-local-only).
 
 Work is saved only in the current browser; there are no accounts and no server-side storage. See [`SPEC.md`](SPEC.md) for the full scope and the phase plan.
 
@@ -58,7 +58,7 @@ flowchart LR
   end
 
   subgraph data ["Data (src/data)"]
-    loaders["CSV and GraphQL loaders"]
+    loaders["CSV, file, JSON and<br/>GraphQL loaders"]
   end
 
   estore -- "app document (JSON)" --> doc
@@ -68,6 +68,7 @@ flowchart LR
   rstore --> loaders
   loaders --> csv["public/data/earthquakes.csv"]
   loaders --> gql["server/ (graphql-yoga, local only)"]
+  loaders --> files[("IndexedDB<br/>uploaded files")]
 ```
 
 Widgets never read each other's state. They communicate only through variables in the runtime store: a widget's **write** slots set variables, and its **read** slots follow them. In the sample app:
@@ -173,6 +174,39 @@ A widget is one folder in `src/runtime/widgets/` and one line in `src/runtime/re
 ## Deployment
 
 `.github/workflows/pages.yml` publishes the live demo to GitHub Pages. It runs after the CI workflow (format, lint, typecheck, test, build) succeeds on `main`, builds the commit CI tested with the Pages base path (`/appforge/`), and deploys it with GitHub's official Pages actions. Dataset URLs that start with `/` are resolved against that base path, so the same app document works locally and on Pages.
+
+## Data sources
+
+Use **Add dataset** in the Datasets list to bring in your own data, such as a bank-transaction export or a spreadsheet. A dataset can come from:
+
+| Source      | What it reads                                                                                                                                                                                     |
+| ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Upload file | A CSV file from your computer (pick it or drop it).                                                                                                                                               |
+| Paste       | Cells copied from a spreadsheet, or CSV text. The first line holds the column names.                                                                                                              |
+| CSV URL     | A CSV file at a URL.                                                                                                                                                                              |
+| JSON URL    | JSON at a URL: the response itself, or the list at a dotted path such as `data.items`. Nested objects become dotted column names (`address.city`); deeper values and lists are kept as JSON text. |
+| GraphQL     | An endpoint and a query; see [below](#graphql-source-local-only).                                                                                                                                 |
+
+**Reading settings.** CSV files are written in many ways, so the dialog detects how a file is written and shows the result as settings you can change, with a preview of the first rows:
+
+- the separator (comma, semicolon, tab or pipe);
+- the decimal mark, so `1.234,56` can be read as a number;
+- lines above the header, such as a title or account details;
+- the text encoding (UTF-8, Windows-1254 for Turkish, Windows-1252 or ISO-8859-1 for Western European languages);
+- the date order, so day-first (`31.12.2026`) or month-first (`12/31/2026`) dates become ISO dates that the Chart can group by day. A time without a time zone is read as UTC.
+
+The settings can be changed later under **Reading settings** in the Datasets list. Thousands separators count only in strict groups of three, so IBANs and ids stay text.
+
+**Your files stay in your browser.** An uploaded or pasted file is kept in the browser's IndexedDB. The app document, its autosave and its JSON export hold only the file's name and an id, never its rows. If you open an exported app in another browser, the dataset asks you to upload the file again. When the editor starts, stored files that the saved app no longer uses are deleted. If the browser does not allow IndexedDB (some private windows), the dialog says that files last only until the page is closed.
+
+**JSON URLs and CORS.** The app runs in the browser, so it can read a URL from another site only if that server allows it (CORS). Many public APIs do; many private ones do not, and then loading fails with a message that says so. There is no proxy.
+
+**Adding a source type** takes four steps, and the runtime does not change:
+
+1. Add a variant to `datasetSourceSchema` in `src/schema/document.ts`. If documents of the current version cannot hold it, raise the version and add a step to `migrate`.
+2. Write a `SourceLoader` for it in `src/data` that returns rows of plain values.
+3. Add it to `SourceLoaders` and to the `switch` in `src/data/loader.ts`. TypeScript reports a missing case.
+4. Give it fields in the Datasets list (`src/editor/datasets/SourceFields.tsx`) and, to create it, a tab in `AddDatasetDialog.tsx`.
 
 ## GraphQL source (local only)
 
