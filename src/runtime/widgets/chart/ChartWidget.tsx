@@ -6,17 +6,20 @@ import {
   Bar,
   BarChart,
   CartesianGrid,
-  Cell,
   Legend,
   Line,
   LineChart,
   Pie,
   PieChart,
+  Rectangle,
   ReferenceLine,
   ResponsiveContainer,
+  Sector,
   Tooltip,
   XAxis,
   YAxis,
+  type BarShapeProps,
+  type PieSectorShapeProps,
 } from 'recharts'
 import {
   aggregate,
@@ -166,19 +169,22 @@ function CartesianPlot({ type, data, title, measure, selected, onSelect }: PlotP
   ]
   const marker =
     selected === null ? null : <ReferenceLine x={selected} stroke="#5f6b7c" strokeDasharray="4 4" />
-  // Line and area charts report the group under the pointer for the whole chart.
+  // The chart reports the group under the pointer, so a click anywhere in a
+  // group's column selects it: even a bar too short to hit, or a line point.
   const chartClick = onSelect
     ? (state: { activeLabel?: string | number | undefined }) => {
         if (state.activeLabel !== undefined) onSelect(String(state.activeLabel))
       }
     : undefined
-  const common = { data: [...data] }
-  // A click anywhere on a line or area chart picks the group under the pointer.
-  const pickAnywhere = onSelect ? 'af-chart-clickable af-chart-pick-anywhere' : undefined
+  const common = {
+    data: [...data],
+    className: onSelect ? 'af-chart-pick-anywhere' : undefined,
+    onClick: chartClick,
+  }
 
   if (type === 'line') {
     return (
-      <LineChart {...common} className={pickAnywhere} onClick={chartClick}>
+      <LineChart {...common}>
         {axes}
         {marker}
         <Line
@@ -195,7 +201,7 @@ function CartesianPlot({ type, data, title, measure, selected, onSelect }: PlotP
   }
   if (type === 'area') {
     return (
-      <AreaChart {...common} className={pickAnywhere} onClick={chartClick}>
+      <AreaChart {...common}>
         {axes}
         {marker}
         <Area
@@ -212,7 +218,7 @@ function CartesianPlot({ type, data, title, measure, selected, onSelect }: PlotP
     )
   }
   return (
-    <BarChart {...common} className={onSelect ? 'af-chart-clickable' : undefined}>
+    <BarChart {...common}>
       {axes}
       <Bar
         dataKey="value"
@@ -220,30 +226,46 @@ function CartesianPlot({ type, data, title, measure, selected, onSelect }: PlotP
         fill={SERIES_COLOR}
         radius={[4, 4, 0, 0]}
         isAnimationActive={false}
-        onClick={onSelect ? (_, index) => onSelect(data[index]?.key ?? '') : undefined}
-      >
-        {data.map((group) => (
-          <Cell
-            key={group.key}
-            fillOpacity={selected === null || selected === group.key ? 1 : UNSELECTED_OPACITY}
+        shape={(shape: BarShapeProps) => (
+          <Rectangle
+            {...shape}
+            fillOpacity={
+              selected === null || selected === data[shape.index]?.key ? 1 : UNSELECTED_OPACITY
+            }
           />
-        ))}
-      </Bar>
+        )}
+      />
     </BarChart>
   )
 }
 
 function PiePlot({ data, title, measure, selected, onSelect }: PlotProps) {
-  const slices = useMemo(() => pieSlices(data), [data])
+  // Recharts reads each sector's and legend swatch's colour from `fill`, and
+  // spreads the data into each sector, so the group key travels as `label`
+  // (a `key` field would be taken for React's key).
+  const slices = useMemo(
+    () =>
+      pieSlices(data).map((slice) => ({
+        label: slice.key,
+        value: slice.value,
+        fill: slice.color,
+        other: slice.other,
+      })),
+    [data],
+  )
   const format = (value: unknown) => formatMeasure(value, measure)
   return (
     <PieChart className={onSelect ? 'af-chart-clickable' : undefined}>
       <Tooltip formatter={format} />
-      <Legend />
+      {/* Group order, not alphabetical; names in the text colour, the swatch carries the hue. */}
+      <Legend
+        itemSorter={null}
+        formatter={(value: string) => <span className="af-chart-legend-text">{value}</span>}
+      />
       <Pie
         data={slices}
         dataKey="value"
-        nameKey="key"
+        nameKey="label"
         name={title}
         innerRadius="45%"
         outerRadius="80%"
@@ -254,19 +276,20 @@ function PiePlot({ data, title, measure, selected, onSelect }: PlotProps) {
           onSelect
             ? (_, index) => {
                 const slice = slices[index]
-                if (slice && !slice.other) onSelect(slice.key)
+                if (slice && !slice.other) onSelect(slice.label)
               }
             : undefined
         }
-      >
-        {slices.map((slice) => (
-          <Cell
-            key={slice.key}
-            fill={slice.color}
-            fillOpacity={selected === null || selected === slice.key ? 1 : UNSELECTED_OPACITY}
-          />
-        ))}
-      </Pie>
+        shape={(shape: PieSectorShapeProps, index) => {
+          const slice = slices[Number(index)]
+          return (
+            <Sector
+              {...shape}
+              fillOpacity={selected === null || selected === slice?.label ? 1 : UNSELECTED_OPACITY}
+            />
+          )
+        }}
+      />
     </PieChart>
   )
 }

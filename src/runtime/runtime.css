@@ -85,7 +85,15 @@
   white-space: nowrap;
 }
 
-.af-pivot td {
+.af-pivot thead th:not(:first-child) {
+  text-align: right;
+}
+
+.af-chart-legend-text {
+  color: #1c2127;
+}
+
+.af-table.af-pivot td {
   font-variant-numeric: tabular-nums;
   text-align: right;
 }
@@ -130,7 +138,6 @@
   font-weight: 600;
 }
 
-.af-chart-clickable .recharts-bar-rectangle,
 .af-chart-clickable .recharts-pie-sector,
 .af-chart-pick-anywhere .recharts-surface {
   cursor: pointer;
