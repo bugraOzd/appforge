@@ -120,6 +120,29 @@
   margin: 0;
 }
 
+.af-range {
+  border: 0;
+  margin: 0;
+  min-width: 0;
+  padding: 0;
+}
+
+.af-range legend {
+  font-weight: 600;
+  margin-bottom: 6px;
+  padding: 0;
+}
+
+.af-range-inputs {
+  display: grid;
+  gap: 8px;
+  grid-template-columns: 1fr 1fr;
+}
+
+.af-range-inputs .bp6-form-group {
+  margin-bottom: 4px;
+}
+
 .af-detail {
   margin: 0;
 }
