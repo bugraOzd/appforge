@@ -366,3 +366,47 @@
   text-align: right;
   font-variant-numeric: tabular-nums;
 }
+
+.af-dataset + .af-dataset {
+  margin-top: 12px;
+  padding-top: 12px;
+  border-top: 1px solid #e5e8eb;
+}
+
+.af-dataset-header {
+  display: flex;
+  align-items: flex-end;
+  gap: 4px;
+}
+
+.af-dataset-header .bp6-form-group {
+  flex: 1;
+  margin: 0;
+}
+
+.af-dataset-file {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  margin-top: 8px;
+}
+
+.af-dataset-file p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.af-dataset-options {
+  margin-top: 8px;
+  font-size: 0.8125rem;
+}
+
+.af-dataset-options summary {
+  cursor: pointer;
+}
+
+.af-dataset-options .af-parse-options {
+  grid-template-columns: 1fr;
+  margin-top: 4px;
+}

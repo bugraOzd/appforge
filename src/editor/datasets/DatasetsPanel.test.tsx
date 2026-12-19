@@ -1,5 +1,7 @@
 import { fireEvent, screen, within } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
+import { createFileLoader } from '../../data/file.ts'
+import { createMemoryFileStore } from '../../data/fileStore.ts'
 import { fixtureDocument, fixtureRows } from '../../runtime/testFixtures.ts'
 import type { DatasetSource } from '../../schema/index.ts'
 import { Editor } from '../Editor.tsx'
@@ -18,15 +20,6 @@ describe('DatasetsPanel', () => {
       'true',
     )
     expect(within(panel()).getByLabelText('File URL')).toHaveValue('/data/earthquakes.csv')
-    expect(await within(panel()).findByText('4 rows, 4 columns')).toBeInTheDocument()
-  })
-
-  it('names the file of an uploaded dataset instead of a URL', async () => {
-    const document = fixtureDocument()
-    document.datasets[0]!.source = { type: 'file', fileId: 'f1', name: 'bank.csv' }
-    renderWithEditor(<DatasetsPanel />, { document })
-    expect(within(panel()).getByText('bank.csv')).toBeInTheDocument()
-    expect(within(panel()).queryByRole('textbox')).not.toBeInTheDocument()
     expect(await within(panel()).findByText('4 rows, 4 columns')).toBeInTheDocument()
   })
 
@@ -131,5 +124,108 @@ describe('the same document with either source', () => {
     const detail = screen.getByText('place', { selector: 'dt' }).closest('dl') as HTMLElement
     expect(within(detail).getByText('Anchorage, AK')).toBeInTheDocument()
     expect(loader).toHaveBeenCalledWith(expect.objectContaining({ type: 'graphql' }))
+  })
+
+  it('renames a dataset, and the widgets that read it follow', () => {
+    const { store } = renderWithEditor(<DatasetsPanel />)
+    const name = within(panel()).getByLabelText('Name')
+    fireEvent.change(name, { target: { value: 'quakes' } })
+    fireEvent.blur(name)
+    const { document } = store.getState()
+    expect(document.datasets[0]!.id).toBe('quakes')
+    expect(document.widgets.filter((widget) => 'dataset' in widget.props)).not.toHaveLength(0)
+    for (const widget of document.widgets) {
+      if ('dataset' in widget.props) expect(widget.props['dataset']).toBe('quakes')
+    }
+  })
+
+  it('does not rename onto a taken name, and says why', () => {
+    const document = fixtureDocument()
+    document.datasets.push({ id: 'bank', source: { type: 'csv', url: '/bank.csv' } })
+    const { store } = renderWithEditor(<DatasetsPanel />, { document })
+    const [first] = within(panel()).getAllByLabelText('Name')
+    fireEvent.change(first!, { target: { value: 'bank' } })
+    fireEvent.keyDown(first!, { key: 'Enter' })
+    expect(within(panel()).getByText('A dataset called "bank" already exists.')).toBeInTheDocument()
+    expect(store.getState().document.datasets[0]!.id).toBe('earthquakes')
+  })
+
+  it('removes an unused dataset but explains why one in use stays', () => {
+    const document = fixtureDocument()
+    document.datasets.push({ id: 'bank', source: { type: 'csv', url: '/bank.csv' } })
+    const { store } = renderWithEditor(<DatasetsPanel />, { document })
+
+    fireEvent.click(within(panel()).getByRole('button', { name: 'Remove dataset earthquakes' }))
+    expect(within(panel()).getByRole('alert')).toHaveTextContent(/read this dataset/)
+    expect(store.getState().document.datasets).toHaveLength(2)
+
+    fireEvent.click(within(panel()).getByRole('button', { name: 'Remove dataset bank' }))
+    expect(store.getState().document.datasets.map((dataset) => dataset.id)).toEqual(['earthquakes'])
+  })
+
+  it('changes the reading settings of a CSV dataset', () => {
+    const { store } = renderWithEditor(<DatasetsPanel />)
+    fireEvent.change(within(panel()).getByRole('combobox', { name: 'Separator' }), {
+      target: { value: '2' },
+    })
+    expect(store.getState().document.datasets[0]!.source).toEqual({
+      type: 'csv',
+      url: '/data/earthquakes.csv',
+      options: { delimiter: ';' },
+    })
+    fireEvent.change(within(panel()).getByRole('combobox', { name: 'Separator' }), {
+      target: { value: '0' },
+    })
+    expect(store.getState().document.datasets[0]!.source).toEqual({
+      type: 'csv',
+      url: '/data/earthquakes.csv',
+    })
+  })
+
+  it('edits the URL and path of a JSON dataset', () => {
+    const document = fixtureDocument()
+    document.datasets[0]!.source = { type: 'json', url: '/api/items', path: 'data' }
+    const { store } = renderWithEditor(<DatasetsPanel />, { document })
+    expect(within(panel()).getByLabelText('JSON URL')).toHaveValue('/api/items')
+    const path = within(panel()).getByLabelText('Path to the rows')
+    fireEvent.change(path, { target: { value: '' } })
+    fireEvent.blur(path)
+    expect(store.getState().document.datasets[0]!.source).toEqual({
+      type: 'json',
+      url: '/api/items',
+    })
+  })
+
+  it('asks for a missing file again, and loads it once uploaded', async () => {
+    const fileStore = createMemoryFileStore()
+    const loader = createFileLoader(fileStore)
+    const document = fixtureDocument()
+    document.datasets[0]!.source = { type: 'file', fileId: 'gone', name: 'bank.csv' }
+    const { store } = renderWithEditor(<DatasetsPanel />, {
+      document,
+      fileStore,
+      loader: (source) =>
+        source.type === 'file' ? loader(source) : Promise.reject(new Error('unexpected')),
+    })
+
+    expect(
+      await within(panel()).findByText(
+        'The file "bank.csv" is not in this browser. Upload it again.',
+      ),
+    ).toBeInTheDocument()
+    expect(within(panel()).queryByRole('button', { name: 'Try again' })).toBeNull()
+    expect(within(panel()).getByRole('button', { name: 'Upload again' })).toBeInTheDocument()
+
+    const file = new File(['a,b\n1,2\n'], 'bank-new.csv', { type: 'text/csv' })
+    fireEvent.change(within(panel()).getByLabelText('Upload again: bank.csv'), {
+      target: { files: [file] },
+    })
+    expect(await within(panel()).findByText('1 rows, 2 columns')).toBeInTheDocument()
+    expect(store.getState().document.datasets[0]!.source).toMatchObject({
+      type: 'file',
+      name: 'bank-new.csv',
+    })
+    expect(within(panel()).getByText('bank-new.csv')).toBeInTheDocument()
+    expect(within(panel()).getByRole('button', { name: 'Replace file' })).toBeInTheDocument()
   })
 })

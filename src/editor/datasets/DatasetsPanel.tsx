@@ -1,26 +1,18 @@
-import {
-  Button,
-  FormGroup,
-  InputGroup,
-  Intent,
-  SegmentedControl,
-  Spinner,
-  TextArea,
-} from '@blueprintjs/core'
-import { useId, useState, type KeyboardEvent } from 'react'
-import type { Dataset, DatasetSource } from '../../schema/index.ts'
+import { Button, Spinner } from '@blueprintjs/core'
+import { useState } from 'react'
+import type { Dataset, DatasetSource, ParseOptions } from '../../schema/index.ts'
 import { useEditorDispatch, useEditorSelector } from '../hooks.ts'
-import { datasetSourceChanged } from '../store.ts'
+import { datasetRemoved, datasetRenamed, datasetSourceChanged } from '../store.ts'
 import { AddDatasetDialog } from './AddDatasetDialog.tsx'
-import { LOCAL_GRAPHQL_URL, defaultSource } from './sourceDefaults.ts'
-import { useDatasetStatus } from './useDatasetStatus.ts'
+import { datasetNameProblem, datasetUsers } from './datasetRefs.ts'
+import { DraftInput } from './DraftInput.tsx'
+import { ParseOptionsForm } from './ParseOptionsForm.tsx'
+import { LOCAL_GRAPHQL_URL } from './sourceDefaults.ts'
+import { cleanOptions } from './sourceDraft.ts'
+import { FileSourceFields, JsonSourceFields, RemoteSourceFields } from './SourceFields.tsx'
+import { useDatasetStatus, type DatasetStatus } from './useDatasetStatus.ts'
 
-const sourceTypes = [
-  { label: 'CSV', value: 'csv' },
-  { label: 'GraphQL', value: 'graphql' },
-] as const
-
-/** Where each dataset's rows come from, with a way to switch between CSV and GraphQL. */
+/** The app's datasets: where each one's rows come from, and adding, renaming and removing them. */
 export function DatasetsPanel() {
   const datasets = useEditorSelector((state) => state.document.datasets)
   const [adding, setAdding] = useState(false)
@@ -28,7 +20,7 @@ export function DatasetsPanel() {
     <section className="af-panel af-datasets" aria-label="Datasets">
       <h2>Datasets</h2>
       {datasets.map((dataset) => (
-        <DatasetSourceEditor key={dataset.id} dataset={dataset} />
+        <DatasetEditor key={dataset.id} dataset={dataset} />
       ))}
       <Button
         className="af-add-dataset-button"
@@ -43,117 +35,97 @@ export function DatasetsPanel() {
   )
 }
 
-/**
- * A text field that edits a local draft and commits it on blur or Enter, so
- * the editor does not refetch the dataset on every keystroke. Changes made
- * elsewhere (such as Undo) replace the draft.
- */
-function useDraft(committed: string, commit: (value: string) => void) {
-  const [draft, setDraft] = useState(committed)
-  const [seen, setSeen] = useState(committed)
-  if (seen !== committed) {
-    // React's pattern for resetting state when a prop changes: during render.
-    setSeen(committed)
-    setDraft(committed)
-  }
-  const empty = draft.trim() === ''
-  return {
-    draft,
-    empty,
-    setDraft,
-    apply: () => {
-      if (!empty && draft !== committed) commit(draft)
-    },
-  }
+/** "a", "a and b", "a, b and c" */
+function listOf(items: readonly string[]): string {
+  return items.length <= 1
+    ? items.join('')
+    : `${items.slice(0, -1).join(', ')} and ${items.at(-1) ?? ''}`
 }
 
-function DatasetSourceEditor({ dataset }: { dataset: Dataset }) {
+function DatasetEditor({ dataset }: { dataset: Dataset }) {
   const dispatch = useEditorDispatch()
-  const { source } = dataset
-  const id = useId()
-  const change = (next: DatasetSource) =>
-    dispatch(datasetSourceChanged({ id: dataset.id, source: next }))
+  const document = useEditorSelector((state) => state.document)
+  const { status, retry } = useDatasetStatus(dataset.source)
+  const [removeProblem, setRemoveProblem] = useState<string | null>(null)
+  const { id, source } = dataset
 
-  const url = useDraft(source.type === 'file' ? '' : source.url, (value) => {
-    if (source.type !== 'file') change({ ...source, url: value.trim() })
-  })
-  const query = useDraft(source.type === 'graphql' ? source.query : '', (value) => {
-    if (source.type === 'graphql') change({ ...source, query: value })
-  })
-
-  const applyOnEnter = (event: KeyboardEvent) => {
-    if (event.key === 'Enter') url.apply()
+  const change = (next: DatasetSource) => dispatch(datasetSourceChanged({ id, source: next }))
+  const remove = () => {
+    const users = datasetUsers(document, id)
+    if (users.length === 0) {
+      dispatch(datasetRemoved(id))
+      return
+    }
+    const subject = users.length === 1 ? 'widget' : 'widgets'
+    setRemoveProblem(
+      `The ${subject} ${listOf(users)} ${users.length === 1 ? 'reads' : 'read'} this dataset. Point ${users.length === 1 ? 'it' : 'them'} at another dataset or delete ${users.length === 1 ? 'it' : 'them'} first.`,
+    )
+  }
+  const changeOptions = (options: ParseOptions) => {
+    if (source.type !== 'csv' && source.type !== 'file') return
+    const cleaned = cleanOptions(options)
+    const next = { ...source, options: cleaned }
+    // No options at all is the plain default: leave the field out rather than empty.
+    if (cleaned === undefined) delete next.options
+    change(next)
   }
 
   return (
     <fieldset className="af-dataset">
-      <legend>
-        <code>{dataset.id}</code>
-      </legend>
-      <SegmentedControl
-        aria-label={`Source type of ${dataset.id}`}
-        size="small"
-        fill
-        options={[...sourceTypes]}
-        value={source.type}
-        onValueChange={(value) => {
-          const type = value === 'graphql' ? 'graphql' : 'csv'
-          if (type !== source.type) change(defaultSource(type))
-        }}
-      />
-      {source.type === 'file' ? (
-        <p className="af-dataset-file">
-          File: <strong>{source.name}</strong>
+      <legend className="af-visually-hidden">{id}</legend>
+      <div className="af-dataset-header">
+        <DraftInput
+          label="Name"
+          value={id}
+          problemOf={(draft) => datasetNameProblem(document, draft, id)}
+          onCommit={(to) => dispatch(datasetRenamed({ from: id, to }))}
+        />
+        <Button
+          size="small"
+          variant="minimal"
+          icon="trash"
+          aria-label={`Remove dataset ${id}`}
+          onClick={remove}
+        />
+      </div>
+      {removeProblem ? (
+        <p className="af-dataset-error" role="alert">
+          {removeProblem}
         </p>
-      ) : (
-        <FormGroup
-          label={source.type === 'csv' ? 'File URL' : 'Endpoint URL'}
-          labelFor={`${id}-url`}
-          intent={url.empty ? Intent.DANGER : Intent.NONE}
-          helperText={url.empty ? 'Enter a URL.' : undefined}
-        >
-          <InputGroup
-            id={`${id}-url`}
-            size="small"
-            value={url.draft}
-            intent={url.empty ? Intent.DANGER : Intent.NONE}
-            onValueChange={url.setDraft}
-            onBlur={url.apply}
-            onKeyDown={applyOnEnter}
-          />
-        </FormGroup>
-      )}
-      {source.type === 'graphql' ? (
-        <FormGroup
-          label="Query"
-          labelFor={`${id}-query`}
-          intent={query.empty ? Intent.DANGER : Intent.NONE}
-          helperText={
-            query.empty
-              ? 'Enter a query.'
-              : 'Its first field must return a list of rows. Applied when you leave the field.'
-          }
-        >
-          <TextArea
-            id={`${id}-query`}
-            className="af-dataset-query"
-            fill
-            rows={6}
-            spellCheck={false}
-            value={query.draft}
-            intent={query.empty ? Intent.DANGER : Intent.NONE}
-            onChange={(event) => query.setDraft(event.target.value)}
-            onBlur={query.apply}
-          />
-        </FormGroup>
       ) : null}
-      <DatasetStatusLine source={source} />
+
+      {source.type === 'csv' || source.type === 'graphql' ? (
+        <RemoteSourceFields name={id} source={source} onChange={change} />
+      ) : null}
+      {source.type === 'json' ? <JsonSourceFields source={source} onChange={change} /> : null}
+      {source.type === 'file' ? (
+        <FileSourceFields
+          source={source}
+          missing={status.state === 'failed' && status.missingFile}
+          onChange={change}
+        />
+      ) : null}
+
+      {source.type === 'csv' || source.type === 'file' ? (
+        <details className="af-dataset-options">
+          <summary>Reading settings</summary>
+          <ParseOptionsForm options={source.options ?? {}} onChange={changeOptions} />
+        </details>
+      ) : null}
+      <DatasetStatusLine source={source} status={status} retry={retry} />
     </fieldset>
   )
 }
 
-function DatasetStatusLine({ source }: { source: DatasetSource }) {
-  const { status, retry } = useDatasetStatus(source)
+function DatasetStatusLine({
+  source,
+  status,
+  retry,
+}: {
+  source: DatasetSource
+  status: DatasetStatus
+  retry: () => void
+}) {
   return (
     <div className="af-dataset-status" role="status">
       {status.state === 'loading' ? (
@@ -172,7 +144,15 @@ function DatasetStatusLine({ source }: { source: DatasetSource }) {
               ? ' Is the local server running? Start it with npm run server.'
               : null}
           </span>
-          <Button size="small" variant="minimal" icon="refresh" text="Try again" onClick={retry} />
+          {status.missingFile ? null : (
+            <Button
+              size="small"
+              variant="minimal"
+              icon="refresh"
+              text="Try again"
+              onClick={retry}
+            />
+          )}
         </>
       ) : null}
     </div>
