@@ -270,3 +270,24 @@
   color: #5f6b7c;
   font-size: 12px;
 }
+
+/* Hidden until focused with the keyboard: the first Tab stop of the page. */
+.af-skip-link {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  z-index: 30;
+  padding: 8px 12px;
+  background: #fff;
+  border-radius: 4px;
+  box-shadow: 0 0 0 2px #2d72d2;
+  transform: translateY(-200%);
+}
+
+.af-skip-link:focus {
+  transform: none;
+}
+
+.af-preview:focus {
+  outline: none;
+}

@@ -141,3 +141,9 @@
   text-decoration: underline;
   cursor: pointer;
 }
+
+.af-empty-title {
+  margin-bottom: 4px;
+  font-weight: 600;
+  color: #1c2127;
+}

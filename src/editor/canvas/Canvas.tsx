@@ -101,6 +101,7 @@ export function Canvas() {
     <>
       <section
         ref={containerRef}
+        id="af-canvas"
         className="af-canvas"
         aria-label="Canvas"
         tabIndex={-1}

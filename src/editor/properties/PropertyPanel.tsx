@@ -1,8 +1,9 @@
-import { Button, NonIdealState } from '@blueprintjs/core'
+import { Button } from '@blueprintjs/core'
 import { useMemo } from 'react'
 import type { Widget } from '../../schema/index.ts'
 import { registry } from '../../runtime/registry.ts'
 import type { RegisteredWidget } from '../../runtime/widgetTypes.ts'
+import { EmptyState } from '../../runtime/widgets/EmptyState.tsx'
 import { useEditorDispatch, useEditorSelector } from '../hooks.ts'
 import { widgetDeleted, widgetPropsChanged } from '../store.ts'
 import { describeProps } from './describeProps.ts'
@@ -25,7 +26,7 @@ export function PropertyPanel() {
       {widget && definition ? (
         <WidgetProperties key={widget.id} widget={widget} definition={definition} />
       ) : (
-        <NonIdealState
+        <EmptyState
           icon="widget"
           title="No widget selected"
           description="Select a widget on the canvas to edit its settings."

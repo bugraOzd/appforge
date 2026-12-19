@@ -56,53 +56,59 @@ export function Editor({ startupNotice = null }: EditorProps) {
 
   return (
     <div className="af-editor">
-      <Navbar className="af-navbar">
-        <NavbarGroup>
-          <NavbarHeading>
-            <h1>AppForge</h1>
-          </NavbarHeading>
-        </NavbarGroup>
-        <NavbarGroup align="end">
-          <SaveStatus />
-          <Tooltip content={`Undo (${shortcutLabel('undo')})`} disabled={!canUndo}>
+      <a className="af-skip-link" href={mode === 'edit' ? '#af-canvas' : '#af-preview'}>
+        {mode === 'edit' ? 'Skip to canvas' : 'Skip to app'}
+      </a>
+      <header>
+        <Navbar className="af-navbar">
+          <NavbarGroup>
+            <NavbarHeading>
+              <h1>AppForge</h1>
+            </NavbarHeading>
+          </NavbarGroup>
+          <NavbarGroup align="end">
+            <SaveStatus />
+            <Tooltip content={`Undo (${shortcutLabel('undo')})`} disabled={!canUndo}>
+              <Button
+                variant="minimal"
+                icon="undo"
+                aria-label="Undo"
+                disabled={!canUndo || mode !== 'edit'}
+                onClick={() => dispatch(undo())}
+              />
+            </Tooltip>
+            <Tooltip content={`Redo (${shortcutLabel('redo')})`} disabled={!canRedo}>
+              <Button
+                variant="minimal"
+                icon="redo"
+                aria-label="Redo"
+                disabled={!canRedo || mode !== 'edit'}
+                onClick={() => dispatch(redo())}
+              />
+            </Tooltip>
+            <FileActions />
             <Button
+              className="af-new-app"
               variant="minimal"
-              icon="undo"
-              aria-label="Undo"
-              disabled={!canUndo || mode !== 'edit'}
-              onClick={() => dispatch(undo())}
+              icon="document"
+              text="New app"
+              onClick={() => setConfirmingNew(true)}
             />
-          </Tooltip>
-          <Tooltip content={`Redo (${shortcutLabel('redo')})`} disabled={!canRedo}>
-            <Button
-              variant="minimal"
-              icon="redo"
-              aria-label="Redo"
-              disabled={!canRedo || mode !== 'edit'}
-              onClick={() => dispatch(redo())}
+            <SegmentedControl
+              aria-label="Mode"
+              options={[...modes]}
+              value={mode}
+              onValueChange={(value) =>
+                dispatch(modeChanged(value === 'preview' ? 'preview' : 'edit'))
+              }
             />
-          </Tooltip>
-          <FileActions />
-          <Button
-            className="af-new-app"
-            variant="minimal"
-            icon="document"
-            text="New app"
-            onClick={() => setConfirmingNew(true)}
-          />
-          <SegmentedControl
-            options={[...modes]}
-            value={mode}
-            onValueChange={(value) =>
-              dispatch(modeChanged(value === 'preview' ? 'preview' : 'edit'))
-            }
-          />
-        </NavbarGroup>
-      </Navbar>
+          </NavbarGroup>
+        </Navbar>
+      </header>
       {notice ? <StartupNotice notice={notice} onDismiss={() => setNotice(null)} /> : null}
       {mode === 'edit' ? (
         <PaletteDragContext value={draggedTypeRef}>
-          <div className="af-editor-body">
+          <main className="af-editor-body" aria-label="Editor">
             <div className="af-sidebar">
               <Palette />
               <VariablesPanel />
@@ -113,12 +119,12 @@ export function Editor({ startupNotice = null }: EditorProps) {
               <Canvas />
             </div>
             <PropertyPanel />
-          </div>
+          </main>
         </PaletteDragContext>
       ) : (
         // Mounted fresh on every switch, so the preview always runs the
         // current document with its variables at their defaults.
-        <main className="af-preview" aria-label="Preview">
+        <main id="af-preview" className="af-preview" aria-label="Preview" tabIndex={-1}>
           <AppRuntime document={document} loader={loader} />
         </main>
       )}

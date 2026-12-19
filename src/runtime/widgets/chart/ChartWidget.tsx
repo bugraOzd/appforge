@@ -1,9 +1,9 @@
-import { NonIdealState } from '@blueprintjs/core'
 import { useMemo } from 'react'
 import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts'
 import { aggregate, type GroupBy, type Measure } from '../../aggregate.ts'
 import type { WidgetComponentProps } from '../../widgetTypes.ts'
 import { ConfigureHint } from '../ConfigureHint.tsx'
+import { EmptyState } from '../EmptyState.tsx'
 import { filterBySlot } from '../filterInput.ts'
 import { formatMeasure } from './format.ts'
 import type { ChartProps } from './index.ts'
@@ -34,7 +34,7 @@ export function ChartWidget({ props, rows, inputs, reads }: WidgetComponentProps
     <figure className="af-chart" aria-label={title}>
       <figcaption className="af-chart-caption">{title}</figcaption>
       {data.length === 0 ? (
-        <NonIdealState
+        <EmptyState
           icon="search"
           title={filtered.length < rows.length ? 'No data for this filter' : 'No data to show'}
           description={
