@@ -1,5 +1,6 @@
 import { fireEvent, screen, within } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
+import { registry } from '../../runtime/registry.ts'
 import { Palette } from '../palette/Palette.tsx'
 import { renderWithEditor } from '../testUtils.tsx'
 import { Canvas } from './Canvas.tsx'
@@ -31,7 +32,7 @@ describe('Canvas and palette', () => {
       within(palette)
         .getAllByRole('button')
         .map((button) => button.textContent),
-    ).toEqual(['Add', 'Add', 'Add', 'Add'])
+    ).toEqual(Object.keys(registry).map(() => 'Add'))
     expect(within(palette).getByRole('button', { name: 'Add Chart' })).toBeInTheDocument()
   })
 

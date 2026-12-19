@@ -69,13 +69,24 @@ describe('describeProps', () => {
   })
 
   it('throws on props it cannot edit', () => {
-    expect(() => describeProps(z.object({ size: z.number() }))).toThrow(
-      'Unsupported prop type "number" at "size"',
+    expect(() => describeProps(z.object({ on: z.boolean() }))).toThrow(
+      'Unsupported prop type "boolean" at "on"',
     )
     expect(() => describeProps(z.object({ tags: z.array(z.string()) }))).toThrow(
       'Unsupported list at "tags"',
     )
     expect(() => describeProps(z.string())).toThrow('must be an object')
+  })
+
+  it('describes numbers with their bounds', () => {
+    const fields = describeProps(
+      z.object({ decimals: z.number().int().min(0).max(6).optional(), size: z.number() }),
+    )
+    expect(fields).toEqual([
+      { key: 'decimals', label: 'Decimals', optional: true, kind: 'number', min: 0, max: 6 },
+      { key: 'size', label: 'Size', optional: false, kind: 'number', min: null, max: null },
+    ])
+    expect(fields.map(defaultValueFor)).toEqual([undefined, 0])
   })
 
   it('gives defaults per kind', () => {

@@ -94,6 +94,26 @@ function FieldControl({ field, value, onChange, context }: FieldControlProps) {
         />
       )
     }
+    case 'number':
+      return (
+        <FormGroup label={field.label} labelFor={id}>
+          <InputGroup
+            id={id}
+            type="number"
+            min={field.min ?? undefined}
+            max={field.max ?? undefined}
+            value={typeof value === 'number' ? String(value) : ''}
+            onValueChange={(next) => {
+              if (next.trim() === '') {
+                if (field.optional) onChange(undefined)
+                return
+              }
+              const number = Number(next)
+              if (Number.isFinite(number)) onChange(number)
+            }}
+          />
+        </FormGroup>
+      )
     case 'choice':
       return (
         <SelectField
@@ -154,7 +174,6 @@ function FieldControl({ field, value, onChange, context }: FieldControlProps) {
   }
 }
 
-/** "None", or what the widget uses instead when the field is left empty. */
 /** The options plus an empty entry, and the current value if it is not listed. */
 function withCurrent(
   names: readonly string[],

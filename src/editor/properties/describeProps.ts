@@ -27,6 +27,7 @@ export interface Variant {
 export type PropField =
   | (FieldBase & { kind: 'text' | 'dataset' | 'column' | 'columns' })
   | (FieldBase & { kind: 'choice'; options: ChoiceOption[] })
+  | (FieldBase & { kind: 'number'; min: number | null; max: number | null })
   | (FieldBase & { kind: 'group'; fields: PropField[] })
   | (FieldBase & { kind: 'variant'; variants: Variant[] })
 
@@ -37,6 +38,14 @@ function literalValues(schema: z.ZodType): string[] | null {
   }
   if (schema instanceof z.ZodEnum) return schema.options.map(String)
   return null
+}
+
+/**
+ * A number schema's bound, or `null` when there is none: zod reports an
+ * unbounded number as ±Infinity and a bare `.int()` as the safe-integer limits.
+ */
+function bound(value: number | null): number | null {
+  return value !== null && Math.abs(value) < Number.MAX_SAFE_INTEGER ? value : null
 }
 
 function describeObject(schema: z.ZodObject, path: string): PropField[] {
@@ -76,6 +85,9 @@ function describeField(key: string, schema: z.ZodType, path: string): PropField 
     const kind = hint?.control ?? 'text'
     return { ...base, kind }
   }
+  if (inner instanceof z.ZodNumber) {
+    return { ...base, kind: 'number', min: bound(inner.minValue), max: bound(inner.maxValue) }
+  }
   if (inner instanceof z.ZodArray) {
     const element = inner.element as z.ZodType
     if (element instanceof z.ZodString && propHints.get(element)?.control === 'column') {
@@ -112,6 +124,8 @@ export function defaultValueFor(field: PropField): unknown {
   switch (field.kind) {
     case 'columns':
       return []
+    case 'number':
+      return field.min ?? 0
     case 'choice':
       return field.options[0]?.value
     case 'group':

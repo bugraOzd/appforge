@@ -92,6 +92,34 @@
   min-height: 0;
 }
 
+.af-metric {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  height: 100%;
+  margin: 0;
+}
+
+.af-metric-label {
+  font-weight: 600;
+}
+
+.af-metric-value {
+  font-size: 2rem;
+  font-weight: 600;
+  line-height: 1.2;
+  margin: 4px 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.af-metric-note {
+  color: #5f6b7c;
+  font-size: 0.8125rem;
+  margin: 0;
+}
+
 .af-detail {
   margin: 0;
 }

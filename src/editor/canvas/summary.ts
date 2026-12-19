@@ -23,6 +23,8 @@ function describeValue(field: PropField, value: unknown): string | null {
         .filter((part) => part !== null)
       return [variant.label, ...inner].join(' ')
     }
+    case 'number':
+      return typeof value === 'number' ? String(value) : null
     default:
       return typeof value === 'string' && value !== '' ? value : null
   }
