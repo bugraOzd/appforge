@@ -78,8 +78,9 @@ describe('Editor', () => {
     expect(store.getState().editor.selectedWidgetId).toBeNull()
 
     expect(screen.getByText('1 problem in this app')).toBeInTheDocument()
+    // The problems come first, then the keyboard hint every card has.
     expect(screen.getByRole('group', { name: 'Filter filter' })).toHaveAccessibleDescription(
-      'Filter "filter": no dataset is chosen.',
+      /^Filter "filter": no dataset is chosen\. Keyboard:/,
     )
     fireEvent.click(screen.getByRole('button', { name: 'Filter "filter": no dataset is chosen.' }))
     expect(store.getState().editor.selectedWidgetId).toBe('filter')

@@ -24,7 +24,7 @@ import {
   type HistoryState,
   type MergeMeta,
 } from './history.ts'
-import { bottomOf, compactLayout } from './layout.ts'
+import { bottomOf, compactLayout, keyboardLayoutChange, type ArrowKey } from './layout.ts'
 
 export interface WidgetAddedPayload {
   id: string
@@ -355,4 +355,17 @@ export const addWidget =
     const id = nextWidgetId(getState().document, type)
     dispatch(widgetAdded({ id, type, ...position }))
     return id
+  }
+
+/**
+ * Moves (or with `resize`, resizes) a widget for an arrow key press. Returns
+ * the widget's new layout, or null if the key changed nothing.
+ */
+export const nudgeWidget =
+  (id: string, key: ArrowKey, resize: boolean) =>
+  (dispatch: EditorDispatch, getState: () => EditorState): LayoutItem | null => {
+    const change = keyboardLayoutChange(getState().document.layout, id, key, resize)
+    if (change.length === 0) return null
+    dispatch(layoutChanged(change))
+    return getState().document.layout.find((item) => item.i === id) ?? null
   }

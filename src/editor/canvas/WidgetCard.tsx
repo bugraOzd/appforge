@@ -2,6 +2,7 @@ import { Button, Icon } from '@blueprintjs/core'
 import { useId, useMemo, type KeyboardEvent } from 'react'
 import type { Widget } from '../../schema/index.ts'
 import type { RegisteredWidget } from '../../runtime/widgetTypes.ts'
+import { isArrowKey, type ArrowKey } from '../layout.ts'
 import { describeProps } from '../properties/describeProps.ts'
 import { summarizeWidget } from './summary.ts'
 
@@ -11,8 +12,12 @@ interface WidgetCardProps {
   selected: boolean
   /** Validation problems of this widget, in plain language. */
   problems: readonly string[]
+  /** Id of the element that explains the keyboard controls. */
+  keyboardHintId: string
   onSelect: () => void
   onDelete: () => void
+  /** An arrow key: move the widget, or resize it with `resize`. */
+  onArrowKey: (key: ArrowKey, resize: boolean) => void
 }
 
 /** A widget's placeholder on the canvas: its type, id and a summary of its settings. */
@@ -21,8 +26,10 @@ export function WidgetCard({
   definition,
   selected,
   problems,
+  keyboardHintId,
   onSelect,
   onDelete,
+  onArrowKey,
 }: WidgetCardProps) {
   const problemsId = useId()
   const lines = useMemo(
@@ -38,6 +45,9 @@ export function WidgetCard({
     } else if (event.key === 'Delete' || event.key === 'Backspace') {
       event.preventDefault()
       onDelete()
+    } else if (isArrowKey(event.key) && !event.altKey && !event.ctrlKey && !event.metaKey) {
+      event.preventDefault()
+      onArrowKey(event.key, event.shiftKey)
     }
   }
 
@@ -47,7 +57,8 @@ export function WidgetCard({
       role="group"
       aria-label={`${definition.label} ${widget.id}`}
       aria-current={selected ? 'true' : undefined}
-      aria-describedby={problems.length > 0 ? problemsId : undefined}
+      aria-describedby={problems.length > 0 ? `${problemsId} ${keyboardHintId}` : keyboardHintId}
+      data-widget-id={widget.id}
       tabIndex={0}
       onClick={onSelect}
       onKeyDown={handleKeyDown}

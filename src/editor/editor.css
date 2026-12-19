@@ -260,3 +260,13 @@
   color: #ac2f33;
   overflow-wrap: anywhere;
 }
+
+.af-canvas:focus {
+  outline: none;
+}
+
+.af-canvas-hint {
+  margin: 0;
+  color: #5f6b7c;
+  font-size: 12px;
+}

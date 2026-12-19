@@ -76,4 +76,70 @@ describe('Canvas and palette', () => {
     }
     expect(screen.getByText(/Drag a widget here/)).toBeInTheDocument()
   })
+
+  it('lists cards in reading order, so Tab follows the layout', () => {
+    renderCanvas()
+    expect(
+      screen
+        .getAllByRole('group', { name: /^(Filter|Table|Chart|Detail) / })
+        .map((element) => element.getAttribute('data-widget-id')),
+    ).toEqual(['filter', 'chart', 'detail', 'table'])
+  })
+
+  it('moves a card with the arrow keys, keeps focus on it and announces the result', () => {
+    const { store } = renderCanvas()
+    card('Chart chart').focus()
+    fireEvent.keyDown(card('Chart chart'), { key: 'ArrowRight' })
+    expect(store.getState().document.layout.find((item) => item.i === 'chart')).toMatchObject({
+      x: 4,
+      y: 0,
+    })
+    expect(card('Chart chart')).toHaveFocus()
+    expect(screen.getByRole('status')).toHaveTextContent('Chart chart moved to column 5, row 1.')
+
+    fireEvent.keyDown(card('Filter filter'), { key: 'ArrowUp' })
+    expect(screen.getByRole('status')).toHaveTextContent(
+      'Filter filter cannot move further that way.',
+    )
+  })
+
+  it('resizes a card with Shift and the arrow keys', () => {
+    const { store } = renderCanvas()
+    fireEvent.keyDown(card('Filter filter'), { key: 'ArrowDown', shiftKey: true })
+    expect(store.getState().document.layout.find((item) => item.i === 'filter')).toMatchObject({
+      w: 3,
+      h: 3,
+    })
+    expect(screen.getByRole('status')).toHaveTextContent(
+      'Filter filter is now 3 columns wide and 3 rows high.',
+    )
+  })
+
+  it('ignores arrow keys with Ctrl, Alt or Meta and keys from inside a card', () => {
+    const { store } = renderCanvas()
+    const before = store.getState().document.layout
+    fireEvent.keyDown(card('Chart chart'), { key: 'ArrowRight', ctrlKey: true })
+    fireEvent.keyDown(within(card('Chart chart')).getByRole('button'), { key: 'ArrowRight' })
+    expect(store.getState().document.layout).toBe(before)
+  })
+
+  it('explains the keyboard controls on every card', () => {
+    renderCanvas()
+    expect(card('Table table')).toHaveAccessibleDescription(/arrow keys to move it/)
+  })
+
+  it('moves focus to the next card after a delete, and to the canvas after the last', () => {
+    renderCanvas()
+    card('Chart chart').focus()
+    fireEvent.keyDown(card('Chart chart'), { key: 'Delete' })
+    expect(card('Detail detail')).toHaveFocus()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Delete table' }))
+    expect(card('Detail detail')).toHaveFocus()
+
+    fireEvent.keyDown(card('Detail detail'), { key: 'Delete' })
+    expect(card('Filter filter')).toHaveFocus()
+    fireEvent.keyDown(card('Filter filter'), { key: 'Delete' })
+    expect(screen.getByRole('region', { name: 'Canvas' })).toHaveFocus()
+  })
 })
