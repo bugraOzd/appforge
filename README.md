@@ -1,21 +1,20 @@
 # AppForge
 
-AppForge is an open-source, browser-based application builder for small data-bound apps. The goal: drag a filter, a table, a bar chart and a detail panel onto a canvas, bind them to a dataset, and get a working app where the widgets drive each other, without writing code.
+AppForge is an open-source, browser-based application builder for small data-bound apps. Drag a filter, a table, a bar chart and a detail panel onto a canvas, bind them to a dataset, and get a working app where the widgets drive each other, without writing code.
 
 The editor produces one versioned JSON document. A separate runtime renders the app from that document.
 
-## Status
+**Live demo: <https://bugraozd.github.io/appforge/>** (opens with a sample earthquake explorer; use **New app** to start from an empty canvas).
 
-**Phase 5 (GraphQL and performance) done.** What exists today:
+![Building the earthquake explorer from an empty canvas, then using it in Preview](docs/demo.gif)
 
-- A versioned app document defined with zod in `src/schema`, with `migrate` (which upgrades version 1 documents to the current version 2) and validation that reports every structural and reference error (dangling datasets, variables and layout entries, duplicate ids, unknown slots, slot and variable type mismatches) as a plain-language sentence naming the widget it is about.
-- A runtime in `src/runtime` that renders a document on a 12-column grid, with its own Redux Toolkit store for variables and datasets.
-- Four widgets registered in `src/runtime/registry.ts`: Filter, Table (sortable and virtualized, so only the rows in view are rendered; rows are selected by click, or with the arrow keys and Enter), bar Chart (count or average per group, optionally bucketed by day) and Detail. A widget that is not configured yet says which setting it needs.
-- Dataset loaders in `src/data` behind one interface: CSV files, and GraphQL endpoints through urql. The runtime does not know which one a dataset uses.
-- A local GraphQL server in `server/` (graphql-yoga) that serves the same earthquake data with filtering; see [GraphQL source](#graphql-source-local-only).
-- An editor in `src/editor`, with its own Redux Toolkit store holding the document:
+The recording above is scripted, not a person using the app: `npm run record-demo` drives the production build in Chrome through the same steps a user takes (drag four widgets in, configure them, connect them with two variables, preview), at a pace that is easy to follow. It takes 49 seconds.
+
+## What it does
+
+- **Editor** (`src/editor`):
   - a palette to add widgets by dragging them onto the canvas or with an Add button;
-  - a canvas (react-grid-layout) where widgets appear as summary cards that can be moved, resized, selected and deleted;
+  - a canvas (react-grid-layout) where widgets appear as summary cards that can be moved, resized, selected and deleted, with the mouse or the keyboard;
   - a property panel generated from each widget's zod props schema, with dataset and column pickers;
   - connections: each widget's read and write slots can be bound to a variable of the matching type, and new variables can be created from there;
   - a variables list showing where each variable is used;
@@ -26,9 +25,63 @@ The editor produces one versioned JSON document. A separate runtime renders the 
   - JSON export and import; an imported file is validated, and a file with problems is listed in plain language instead of being loaded;
   - autosave to the browser's `localStorage`. A reload restores the work. If the saved data cannot be read, the sample app opens with an explanation, and the unreadable data is kept under a separate key;
   - a Preview mode that renders the current document with the runtime.
-- On the first visit the editor opens a sample earthquake explorer (`src/app/sampleDocument.ts`): a magType filter drives the table and the per-day chart, and the selected table row fills the detail panel. The same app can be built from New app using only the UI; an automated test does exactly that.
+- **Four widgets**, registered in `src/runtime/registry.ts`: Filter, Table (sortable and virtualized, so only the rows in view are rendered), bar Chart (count or average per group, optionally bucketed by day) and Detail. A widget that is not configured yet says which setting it needs.
+- **Document** (`src/schema`): a versioned zod schema with `migrate` (which upgrades version 1 documents to the current version 2) and validation that reports every structural and reference error (dangling datasets, variables and layout entries, duplicate ids, unknown slots, slot and variable type mismatches) as a plain-language sentence naming the widget it is about.
+- **Data** (`src/data`): CSV files and GraphQL endpoints (through urql) behind one loader interface. The runtime does not know which one a dataset uses. A local GraphQL server in `server/` (graphql-yoga) serves the same earthquake data; see [GraphQL source](#graphql-source-local-only).
 
-Not built yet: the polish phase (demo, accessibility pass, GitHub Pages deployment). Work is saved only in the current browser. See [`SPEC.md`](SPEC.md) for the scope and phase plan.
+Work is saved only in the current browser; there are no accounts and no server-side storage. See [`SPEC.md`](SPEC.md) for the full scope and the phase plan.
+
+## Architecture
+
+Three parts share one contract: the editor writes an app document, the schema defines and validates it, and the runtime renders it. The runtime never imports from the editor (an ESLint rule enforces this and the other layer boundaries), so it can render a document on its own, as Preview does.
+
+```mermaid
+flowchart LR
+  subgraph editor ["Editor (src/editor)"]
+    direction TB
+    ui["Palette, canvas,<br/>property panel"]
+    estore[("Editor store<br/>document + undo history")]
+    ui --> estore
+  end
+
+  subgraph schema ["Document (src/schema)"]
+    doc["zod schema<br/>migrate + validate"]
+  end
+
+  subgraph runtime ["Runtime (src/runtime)"]
+    direction TB
+    registry["Widget registry"]
+    rstore[("Runtime store<br/>variables + datasets")]
+    widgets["Filter, Table,<br/>Chart, Detail"]
+    registry --> widgets
+    widgets <--> rstore
+  end
+
+  subgraph data ["Data (src/data)"]
+    loaders["CSV and GraphQL loaders"]
+  end
+
+  estore -- "app document (JSON)" --> doc
+  doc --> runtime
+  estore <-- "autosave" --> storage[("localStorage")]
+  ui -. "palette and property panel<br/>built from the registry" .-> registry
+  rstore --> loaders
+  loaders --> csv["public/data/earthquakes.csv"]
+  loaders --> gql["server/ (graphql-yoga, local only)"]
+```
+
+Widgets never read each other's state. They communicate only through variables in the runtime store: a widget's **write** slots set variables, and its **read** slots follow them. In the sample app:
+
+```mermaid
+flowchart LR
+  filter["Filter<br/>(field: magType)"] -- "writes value" --> magType(["magType<br/>string"])
+  magType -- "read as filter" --> table["Table"]
+  magType -- "read as filter" --> chart["Chart<br/>(count per day)"]
+  table -- "writes selectedRow" --> selected(["selectedQuake<br/>row"])
+  selected -- "read as row" --> detail["Detail"]
+```
+
+Both stores use Redux Toolkit, but they are separate: the editor's store holds the document and its undo history, and the runtime's store holds variable values and loaded datasets. A document is plain JSON, so undo keeps whole earlier documents rather than diffs.
 
 ## Getting started
 
@@ -39,20 +92,87 @@ npm install
 npm run dev
 ```
 
-| Command                | What it does                                     |
-| ---------------------- | ------------------------------------------------ |
-| `npm run dev`          | Start the Vite dev server                        |
-| `npm run build`        | Type-check and build for production into `dist/` |
-| `npm run preview`      | Serve the production build locally               |
-| `npm run server`       | Start the local GraphQL server (port 4000)       |
-| `npm test`             | Run the tests once (Vitest)                      |
-| `npm run test:watch`   | Run the tests in watch mode                      |
-| `npm run lint`         | Lint with ESLint                                 |
-| `npm run typecheck`    | Type-check with TypeScript                       |
-| `npm run format`       | Format with Prettier                             |
-| `npm run format:check` | Check formatting without writing                 |
-| `npm run fetch-data`   | Refresh the sample earthquake snapshot from USGS |
-| `npm run bench`        | Measure the table with 50,000 rows in Chrome     |
+| Command                | What it does                                                           |
+| ---------------------- | ---------------------------------------------------------------------- |
+| `npm run dev`          | Start the Vite dev server                                              |
+| `npm run build`        | Type-check and build for production into `dist/`                       |
+| `npm run preview`      | Serve the production build locally                                     |
+| `npm run server`       | Start the local GraphQL server (port 4000)                             |
+| `npm test`             | Run the tests once (Vitest)                                            |
+| `npm run test:watch`   | Run the tests in watch mode                                            |
+| `npm run lint`         | Lint with ESLint                                                       |
+| `npm run typecheck`    | Type-check with TypeScript                                             |
+| `npm run format`       | Format with Prettier                                                   |
+| `npm run format:check` | Check formatting without writing                                       |
+| `npm run fetch-data`   | Refresh the sample earthquake snapshot from USGS                       |
+| `npm run bench`        | Measure the table with 50,000 rows in Chrome                           |
+| `npm run record-demo`  | Record `docs/demo.gif` in Chrome (needs Google Chrome; ffmpeg for GIF) |
+
+## How to add a widget
+
+A widget is one folder in `src/runtime/widgets/` and one line in `src/runtime/registry.ts`. Document validation, the editor's palette and its property panel all read the registry, so nothing in the editor changes. As an example, a widget that shows how many rows match the current filter:
+
+1. Describe the widget's settings with a zod schema and register it with `defineWidget` (`src/runtime/widgets/count/index.ts`). `datasetProp()` and `filterFieldProp()` tell the property panel to show a dataset picker and a column picker. `reads` and `writes` declare the widget's slots and the variable type each one takes.
+
+   ```ts
+   import { z } from 'zod'
+   import { defineWidget } from '../../defineWidget.tsx'
+   import { datasetProp, filterFieldProp } from '../../propHints.ts'
+   import { CountWidget } from './CountWidget.tsx'
+
+   const propsSchema = z.object({
+     dataset: datasetProp(),
+     filterField: filterFieldProp(),
+   })
+
+   export type CountProps = z.infer<typeof propsSchema>
+
+   export const countWidget = defineWidget({
+     label: 'Count',
+     propsSchema,
+     defaultProps: (): CountProps => ({ dataset: '' }),
+     defaultSize: { w: 3, h: 2 },
+     component: CountWidget,
+     reads: { filter: 'string' },
+     writes: {},
+   })
+   ```
+
+2. Write the component (`CountWidget.tsx`). It receives validated, typed `props`, the dataset's `rows`, the values of its read slots (`inputs`) and a `write(slot, value)` function for its write slots.
+
+   ```tsx
+   import type { WidgetComponentProps } from '../../widgetTypes.ts'
+   import { filterBySlot } from '../filterInput.ts'
+   import type { CountProps } from './index.ts'
+
+   export function CountWidget({ props, rows, inputs, reads }: WidgetComponentProps<CountProps>) {
+     const count = filterBySlot(rows, inputs, reads, props.filterField).length
+     return <p>{count.toLocaleString('en-US')} rows</p>
+   }
+   ```
+
+3. Add it to the registry:
+
+   ```ts
+   export const registry: Readonly<Record<string, RegisteredWidget>> = {
+     // ...the existing widgets
+     count: countWidget,
+   }
+   ```
+
+"Count" now appears in the palette, its property panel offers the dataset, the filter column and a Filter connection, and documents that use it are validated against its schema. Add tests next to the widget, as the existing ones do.
+
+## Accessibility
+
+- **Canvas:** every widget card is a Tab stop. Arrow keys move the focused card (Up and Down swap it with the card above or below), Shift + arrow keys resize it, Enter selects it and Delete removes it. A screen reader announces each new position or size, and focus moves to the next card after a delete instead of being lost.
+- **Focus order:** widgets are drawn in reading order (top to bottom, left to right) in both the editor and the app, so Tab follows what is on screen. A "Skip to canvas" link (or "Skip to app" in Preview) is the first Tab stop.
+- **Table:** the table body is a single Tab stop. Arrow keys, Page Up/Down, Home and End move between rows, Enter or Space selects a row, and the sortable headers are buttons that report their sort direction.
+- **Labels and structure:** every control has a label, the page has header and main landmarks, and validation problems are attached to the widget card they are about.
+- **Checks:** the test suite runs [axe-core](https://github.com/dequelabs/axe-core) on the editor (with and without a selected widget) and on Preview. jsdom cannot check colour contrast, so that rule was checked once in Chrome on the production build, with no violations. Automated checks find only some kinds of problems, so a manual pass with a screen reader is still worthwhile.
+
+## Deployment
+
+`.github/workflows/pages.yml` publishes the live demo to GitHub Pages. It runs after the CI workflow (format, lint, typecheck, test, build) succeeds on `main`, builds the commit CI tested with the Pages base path (`/appforge/`), and deploys it with GitHub's official Pages actions. Dataset URLs that start with `/` are resolved against that base path, so the same app document works locally and on Pages.
 
 ## GraphQL source (local only)
 
@@ -100,6 +220,14 @@ To refresh it, run `npm run fetch-data`. The script (`scripts/fetch-sample-data.
 Earthquake data: **U.S. Geological Survey**, [Earthquake Hazards Program](https://earthquake.usgs.gov/), via the [FDSN event web service](https://earthquake.usgs.gov/fdsnws/event/1/).
 
 The USGS [copyrights and credits policy](https://www.usgs.gov/information-policies-and-instructions/copyrights-and-credits) states that "USGS-authored or produced data and information are considered to be in the U.S. Public Domain" and asks for credit as "U.S. Geological Survey". AppForge is not affiliated with or endorsed by the USGS.
+
+## How I used AI-assisted development
+
+I wrote the product and technical spec ([`SPEC.md`](SPEC.md)) and the working rules for the AI ([`CLAUDE.md`](CLAUDE.md)): the architecture boundaries, the phase plan, the definition of done, and rules such as "check the current version of every library" and "do not claim numbers that were not measured".
+
+[Claude Code](https://claude.com/claude-code) (Anthropic's coding agent, in the terminal) then implemented the project phase by phase: it stated its plan for each phase before writing code, then wrote the code, the tests, the scripts (data fetch, benchmark, demo recording), the CI and Pages workflows and this README, ran lint, typecheck, tests and build, and reported the results. It asked me when the spec was ambiguous or a decision was mine, for example how to deploy the demo. I reviewed every change, and the commits are kept small so each step can be read on its own.
+
+No other AI tools were used.
 
 ## License
 
