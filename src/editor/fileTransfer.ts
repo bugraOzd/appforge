@@ -30,9 +30,11 @@ export function parseImport(text: string): ImportResult {
   return result.ok ? { ok: true, document: result.document } : { ok: false, errors: result.errors }
 }
 
-/** Starts a browser download of `text` as a file. */
-export function downloadText(fileName: string, text: string, type = 'application/json') {
-  const url = URL.createObjectURL(new Blob([text], { type }))
+/** Starts a browser download of text or bytes as a file. */
+export function downloadFile(fileName: string, content: string | Uint8Array, type: string) {
+  // A copy of the bytes is backed by a plain ArrayBuffer, which Blob requires.
+  const part = typeof content === 'string' ? content : content.slice()
+  const url = URL.createObjectURL(new Blob([part], { type }))
   const link = Object.assign(document.createElement('a'), { href: url, download: fileName })
   document.body.append(link)
   link.click()

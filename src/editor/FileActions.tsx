@@ -2,7 +2,7 @@ import { Button, Dialog, DialogBody, DialogFooter } from '@blueprintjs/core'
 import { useRef, useState, type ChangeEvent } from 'react'
 import { ProblemList } from '../runtime/ProblemList.tsx'
 import type { ValidationError } from '../schema/index.ts'
-import { documentToJson, downloadText, EXPORT_FILE_NAME, parseImport } from './fileTransfer.ts'
+import { documentToJson, downloadFile, EXPORT_FILE_NAME, parseImport } from './fileTransfer.ts'
 import { useEditorDispatch, useEditorSelector } from './hooks.ts'
 import { documentReplaced, modeChanged } from './store.ts'
 
@@ -49,7 +49,7 @@ export function FileActions() {
         variant="minimal"
         icon="export"
         text="Export"
-        onClick={() => downloadText(EXPORT_FILE_NAME, documentToJson(document))}
+        onClick={() => downloadFile(EXPORT_FILE_NAME, documentToJson(document), 'application/json')}
       />
       <Button
         variant="minimal"
