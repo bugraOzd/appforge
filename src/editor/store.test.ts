@@ -262,6 +262,22 @@ describe('suggestFilter', () => {
     })
   })
 
+  it('proposes the grouped column for a chart selection, as text for day and month buckets', () => {
+    const document = fixtureDocument()
+    document.variables.push({ id: 'picked', type: 'string', default: null })
+    const chart = document.widgets.find((widget) => widget.id === 'chart')!
+    chart.writes = { selected: 'picked' }
+    expect(suggestFilter(document, 'picked')).toEqual({
+      variable: 'picked',
+      field: 'time',
+      op: 'contains',
+    })
+    chart.props = { ...chart.props, groupBy: { field: 'magType' } }
+    expect(suggestFilter(document, 'picked')).toMatchObject({ field: 'magType', op: 'equals' })
+    chart.props = { ...chart.props, groupBy: { field: 'time', bucket: 'week' } }
+    expect(suggestFilter(document, 'picked')).toMatchObject({ field: '', op: 'equals' })
+  })
+
   it('falls back to the default operator of the variable type and no column', () => {
     const document = fixtureDocument()
     document.variables.push(

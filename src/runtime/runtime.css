@@ -82,9 +82,22 @@
   margin: 0;
 }
 
+.af-chart-header {
+  align-items: center;
+  display: flex;
+  gap: 8px;
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+
 .af-chart-caption {
   font-weight: 600;
-  margin-bottom: 8px;
+}
+
+.af-chart-clickable .recharts-bar-rectangle,
+.af-chart-clickable .recharts-pie-sector,
+.af-chart-pick-anywhere .recharts-surface {
+  cursor: pointer;
 }
 
 .af-chart-body {

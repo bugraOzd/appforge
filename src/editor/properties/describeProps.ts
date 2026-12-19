@@ -77,7 +77,11 @@ function describeVariant(option: z.ZodType, path: string): Variant {
  */
 function describeField(key: string, schema: z.ZodType, path: string): PropField {
   const optional = schema instanceof z.ZodOptional
-  const inner: z.ZodType = optional ? (schema as z.ZodOptional<z.ZodType>).unwrap() : schema
+  // A field with a default is never empty: a missing value reads as the default.
+  const inner: z.ZodType =
+    schema instanceof z.ZodOptional || schema instanceof z.ZodDefault
+      ? (schema.unwrap() as z.ZodType)
+      : schema
   const hint = propHints.get(schema) ?? propHints.get(inner)
   const base = { key, label: hint?.label ?? humanize(key), optional }
 
