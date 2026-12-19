@@ -24,10 +24,11 @@ The recording above is scripted, not a person using the app: `npm run record-dem
   - undo and redo (buttons, Ctrl/Cmd+Z and Ctrl/Cmd+Shift+Z), where quick edits to one widget's settings count as one step;
   - JSON export and import; an imported file is validated, and a file with problems is listed in plain language instead of being loaded;
   - autosave to the browser's `localStorage`. A reload restores the work. If the saved data cannot be read, the sample app opens with an explanation, and the unreadable data is kept under a separate key;
-  - a Preview mode that renders the current document with the runtime.
+  - a Preview mode that renders the current document with the runtime;
+  - a read-only Data mode to look through every row of a dataset (see [Data mode](#data-mode)).
 - **Four widgets**, registered in `src/runtime/registry.ts`: Filter, Table (sortable and virtualized, so only the rows in view are rendered), bar Chart (count or average per group, optionally bucketed by day) and Detail. A widget that is not configured yet says which setting it needs.
 - **Document** (`src/schema`): a versioned zod schema with `migrate` (which upgrades version 1 and 2 documents to the current version 3) and validation that reports every structural and reference error (dangling datasets, variables and layout entries, duplicate ids, unknown slots, slot and variable type mismatches) as a plain-language sentence naming the widget it is about.
-- **Data** (`src/data`): CSV files and JSON at a URL, CSV files uploaded or pasted into the browser, and GraphQL endpoints (through urql), all behind one loader interface. The runtime does not know which one a dataset uses. A local GraphQL server in `server/` (graphql-yoga) serves the same earthquake data; see [GraphQL source](#graphql-source-local-only).
+- **Data** (`src/data`): CSV files and JSON at a URL, CSV files uploaded or pasted into the browser (or converted from a PDF, see [Converting a PDF](#converting-a-pdf)), and GraphQL endpoints (through urql), all behind one loader interface. The runtime does not know which one a dataset uses. A local GraphQL server in `server/` (graphql-yoga) serves the same earthquake data; see [GraphQL source](#graphql-source-local-only).
 
 Work is saved only in the current browser; there are no accounts and no server-side storage. See [`SPEC.md`](SPEC.md) for the full scope and the phase plan.
 
@@ -183,6 +184,7 @@ Use **Add dataset** in the Datasets list to bring in your own data, such as a ba
 | ----------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Upload file | A CSV file from your computer (pick it or drop it).                                                                                                                                               |
 | Paste       | Cells copied from a spreadsheet, or CSV text. The first line holds the column names.                                                                                                              |
+| From PDF    | The table in a text-based PDF, such as a bank statement, converted on your computer; see [Converting a PDF](#converting-a-pdf).                                                                   |
 | CSV URL     | A CSV file at a URL.                                                                                                                                                                              |
 | JSON URL    | JSON at a URL: the response itself, or the list at a dotted path such as `data.items`. Nested objects become dotted column names (`address.city`); deeper values and lists are kept as JSON text. |
 | GraphQL     | An endpoint and a query; see [below](#graphql-source-local-only).                                                                                                                                 |
@@ -207,6 +209,33 @@ The settings can be changed later under **Reading settings** in the Datasets lis
 2. Write a `SourceLoader` for it in `src/data` that returns rows of plain values.
 3. Add it to `SourceLoaders` and to the `switch` in `src/data/loader.ts`. TypeScript reports a missing case.
 4. Give it fields in the Datasets list (`src/editor/datasets/SourceFields.tsx`) and, to create it, a tab in `AddDatasetDialog.tsx`.
+
+## Converting a PDF
+
+The **From PDF** tab of Add dataset turns the table in a PDF, such as a bank statement, into rows. The result can be added as a dataset or downloaded as a CSV or Excel (`.xlsx`) file.
+
+**The PDF never leaves your computer.** It is read in the browser with [pdf.js](https://mozilla.github.io/pdf.js/), whose code is part of the app and loads from the app's own address the first time a PDF is opened. No PDF data is sent anywhere. A converted PDF is stored like an uploaded CSV file: the rows go to the browser's IndexedDB as CSV, the PDF itself is not kept, and the app document holds only the file's name.
+
+How it works: a PDF has no rows or columns, only pieces of text drawn at positions. The converter groups text at the same height into lines and finds the columns where the lines leave a gap. It then:
+
+- joins a wrapped description to the row above (a line right below a row, with an empty first column and no numbers);
+- drops the table header repeated at the top of later pages, and one-line page footers such as "Page 1 of 3";
+- passes lines above the table, such as the bank's name, to the CSV reader as lines to skip.
+
+The result goes through the same [reading settings](#data-sources) and preview as a CSV file, so decimal commas and day-first dates are detected the same way. You can choose the pages to read, the column gap (raise it when one column splits in two, lower it when two columns merge), and whether wrapped lines are joined.
+
+**Limits.** Only PDFs with selectable text work. A scanned PDF is a picture of text and would need OCR, which AppForge does not do; the dialog says so. Password-protected PDFs must be unlocked first. Tables with merged cells, or whose columns move from page to page, may need the column gap adjusted and may still not convert cleanly, so check the preview. The converter is tested with synthetic statements only.
+
+## Data mode
+
+**Data** (next to Edit and Preview) shows every row of a dataset without changing it:
+
+- pick a dataset, and search for text in any column (rows that contain every word of the search are shown);
+- sort by a column, scroll every row and move through them with the keyboard: this is the app's own Table widget, so large datasets stay smooth;
+- **Column summary** lists, for each column, the kind of values it holds (number, date, text, yes/no or mixed), how many cells are empty, how many values are different, and the lowest and highest value of number and date columns;
+- **Download CSV** and **Download Excel** save the rows that match the search, with dates and numbers as the app reads them.
+
+Downloads are made in the browser; nothing is uploaded.
 
 ## GraphQL source (local only)
 
