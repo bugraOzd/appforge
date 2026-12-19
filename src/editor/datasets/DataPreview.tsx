@@ -1,7 +1,7 @@
 import { Callout, HTMLTable, Spinner } from '@blueprintjs/core'
+import { columnsOf } from '../../data/columns.ts'
 import { cellToText } from '../../runtime/filter.ts'
 import type { Row } from '../../schema/index.ts'
-import { columnsOf } from './sourceDraft.ts'
 
 export type PreviewState =
   | { state: 'empty' }
@@ -10,6 +10,8 @@ export type PreviewState =
   | { state: 'failed'; message: string }
 
 const PREVIEW_ROWS = 5
+/** Rows looked at for column names, so a large dataset previews quickly. */
+const COLUMN_SAMPLE = 100
 
 /** The first rows as the app will read them, so the user can check the settings. */
 export function DataPreview({ preview }: { preview: PreviewState }) {
@@ -29,7 +31,7 @@ export function DataPreview({ preview }: { preview: PreviewState }) {
     )
   }
   const { rows } = preview
-  const columns = columnsOf(rows)
+  const columns = columnsOf(rows, COLUMN_SAMPLE)
   return (
     <section className="af-data-preview" aria-label="Preview">
       <p role="status">

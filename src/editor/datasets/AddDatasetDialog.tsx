@@ -11,26 +11,29 @@ import {
   Tabs,
 } from '@blueprintjs/core'
 import { useEffect, useId, useMemo, useState } from 'react'
+import { columnsOf } from '../../data/columns.ts'
 import { resolveUrl } from '../../data/csv.ts'
 import { detectCsvOptions } from '../../data/detectOptions.ts'
 import { parseCsvBytes } from '../../data/parseCsv.ts'
 import { legacyEncodingFor } from '../../data/text.ts'
 import type { DatasetSource, ParseOptions } from '../../schema/index.ts'
+import { DownloadButtons } from '../DownloadButtons.tsx'
 import { useEditorDispatch, useEditorSelector } from '../hooks.ts'
 import { useEditorServices } from '../services.ts'
 import { datasetAdded } from '../store.ts'
 import { datasetIdFrom, datasetNameProblem } from './datasetRefs.ts'
 import { DataPreview, type PreviewState } from './DataPreview.tsx'
 import { ParseOptionsForm } from './ParseOptionsForm.tsx'
+import { PdfInput } from './PdfInput.tsx'
 import { PasteInput, UploadInput, UrlInput } from './SourceInputs.tsx'
 import { cleanOptions } from './sourceDraft.ts'
 
-type SourceTab = 'upload' | 'paste' | 'csv' | 'json'
+type SourceTab = 'upload' | 'paste' | 'pdf' | 'csv' | 'json'
 
-/** CSV bytes waiting to be added, from a file, pasted text or a URL. */
+/** CSV bytes waiting to be added, from a file, pasted text, a converted PDF or a URL. */
 interface CsvInput {
-  from: 'upload' | 'paste' | 'url'
-  /** File name, "Pasted data", or the URL. */
+  from: 'upload' | 'paste' | 'pdf' | 'url'
+  /** File name (for a PDF, the PDF's), "Pasted data", or the URL. */
   name: string
   bytes: Uint8Array
 }
@@ -39,6 +42,11 @@ const PASTED_NAME = 'Pasted data'
 
 function message(error: unknown): string {
   return error instanceof Error ? error.message : String(error)
+}
+
+/** "Statement.pdf" → "Statement" */
+function baseName(fileName: string): string {
+  return fileName.replace(/\.[a-z0-9]{1,5}$/i, '') || 'data'
 }
 
 /** Whether uploaded files outlive the page, as the file store reports it. */
@@ -156,8 +164,10 @@ function AddDatasetForm({ onDone }: { onDone: () => void }) {
     const cleaned = cleanOptions(options)
     const withOptions = cleaned ? { options: cleaned } : {}
     if (csv.from === 'url') return { type: 'csv', url: csv.name, ...withOptions }
-    const fileId = await fileStore.put(csv.name, csv.bytes)
-    return { type: 'file', fileId, name: csv.name, ...withOptions }
+    // A converted PDF is kept as the CSV it became; the PDF itself is not stored.
+    const fileName = csv.from === 'pdf' ? `${baseName(csv.name)}.csv` : csv.name
+    const fileId = await fileStore.put(fileName, csv.bytes)
+    return { type: 'file', fileId, name: fileName, ...withOptions }
   }
 
   const add = async () => {
@@ -225,6 +235,22 @@ function AddDatasetForm({ onDone }: { onDone: () => void }) {
             }
           />
           <Tab
+            id="pdf"
+            title="From PDF"
+            panel={
+              <>
+                {localNotice}
+                <PdfInput
+                  onCsv={(fileName, bytes) => takeCsv({ from: 'pdf', name: fileName, bytes })}
+                  onStatus={(status) => {
+                    setCsv(null)
+                    setPending(status)
+                  }}
+                />
+              </>
+            }
+          />
+          <Tab
             id="csv"
             title="CSV URL"
             panel={<UrlInput label="CSV file URL" onLoad={(url) => void loadCsvUrl(url)} />}
@@ -246,10 +272,17 @@ function AddDatasetForm({ onDone }: { onDone: () => void }) {
           <ParseOptionsForm
             options={options}
             onChange={setOptions}
-            showEncoding={csv.from !== 'paste'}
+            showEncoding={csv.from === 'upload' || csv.from === 'url'}
           />
         ) : null}
         <DataPreview preview={preview} />
+        {csv?.from === 'pdf' && preview.state === 'ready' ? (
+          <DownloadButtons
+            rows={preview.rows}
+            columns={columnsOf(preview.rows)}
+            baseName={baseName(csv.name)}
+          />
+        ) : null}
 
         {preview.state === 'ready' ? (
           <FormGroup

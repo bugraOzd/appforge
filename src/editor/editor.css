@@ -410,3 +410,7 @@
   grid-template-columns: 1fr;
   margin-top: 4px;
 }
+
+.af-download-buttons {
+  margin-bottom: 12px;
+}

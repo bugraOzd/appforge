@@ -1,5 +1,6 @@
 import { createContext, useContext } from 'react'
 import type { FileStore } from '../data/fileStore.ts'
+import type { PdfReader } from '../data/pdf/readPdf.ts'
 import type { DatasetLoader } from '../data/types.ts'
 import type { StorageLike } from './persistence.ts'
 
@@ -11,6 +12,8 @@ export interface EditorServices {
   fileStore: FileStore
   /** Where autosave writes, or null for no autosave (storage unavailable, or tests). */
   storage: StorageLike | null
+  /** Reads the text of a PDF on this device, for converting it to a table. */
+  readPdf: PdfReader
 }
 
 export const EditorServicesContext = createContext<EditorServices | null>(null)

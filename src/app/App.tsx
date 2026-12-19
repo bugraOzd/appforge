@@ -3,6 +3,7 @@ import { Provider } from 'react-redux'
 import { referencedFileIds } from '../data/file.ts'
 import { createBrowserFileStore, pruneFiles } from '../data/fileStore.ts'
 import { createDefaultLoader } from '../data/loader.ts'
+import { readPdf } from '../data/pdf/readPdf.ts'
 import { Editor } from '../editor/Editor.tsx'
 import { getStorage, loadSavedDocument } from '../editor/persistence.ts'
 import { EditorServicesContext, type EditorServices } from '../editor/services.ts'
@@ -30,6 +31,7 @@ function start() {
     loader,
     fileStore,
     storage: loaded.autosave === 'on' ? storage : null,
+    readPdf,
   }
   const store = createEditorStore(loaded.document, { autosave: loaded.autosave })
   return { services, store, notice: loaded.notice }

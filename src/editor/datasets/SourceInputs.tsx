@@ -15,13 +15,22 @@ async function readFile(
   }
 }
 
-/** A file picker that also takes a file dropped on it. */
+const CSV_HELP =
+  "Or drop the file here. It stays in this browser: an exported app holds only the file's name, never its rows."
+
+/** A file picker that also takes a file dropped on it. CSV by default. */
 export function UploadInput({
   onFile,
   onError,
+  label = 'CSV file',
+  accept = '.csv,.tsv,.txt,text/csv,text/plain',
+  helperText = CSV_HELP,
 }: {
   onFile: (name: string, bytes: Uint8Array) => void
   onError: (message: string) => void
+  label?: string
+  accept?: string
+  helperText?: string
 }) {
   const id = useId()
   const [over, setOver] = useState(false)
@@ -41,15 +50,11 @@ export function UploadInput({
       onDragLeave={() => setOver(false)}
       onDrop={drop}
     >
-      <FormGroup
-        label="CSV file"
-        labelFor={id}
-        helperText="Or drop the file here. It stays in this browser: an exported app holds only the file's name, never its rows."
-      >
+      <FormGroup label={label} labelFor={id} helperText={helperText}>
         <input
           id={id}
           type="file"
-          accept=".csv,.tsv,.txt,text/csv,text/plain"
+          accept={accept}
           onChange={(event) => {
             const file = event.currentTarget.files?.[0]
             if (file) void readFile(file, onFile, onError)
