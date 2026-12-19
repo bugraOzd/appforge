@@ -20,7 +20,8 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "fetch-data": "node scripts/fetch-sample-data.mjs",
-    "bench": "node scripts/bench-table.mjs"
+    "bench": "node scripts/bench-table.mjs",
+    "record-demo": "node scripts/record-demo.mjs"
   },
   "dependencies": {
     "@blueprintjs/core": "^6.25.1",

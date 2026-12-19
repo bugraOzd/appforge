@@ -21,3 +21,6 @@ coverage
 .DS_Store
 *.suo
 *.sw?
+
+# Demo video source; the README uses docs/demo.gif (npm run record-demo)
+docs/demo.webm

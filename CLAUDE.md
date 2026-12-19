@@ -43,6 +43,7 @@ npm run format        # format with Prettier
 npm run format:check  # check formatting (runs in CI)
 npm run fetch-data    # refresh public/data/earthquakes.csv from USGS
 npm run bench         # measure the table with 50,000 rows in Chrome (needs Google Chrome)
+npm run record-demo   # record docs/demo.gif in Chrome (needs Google Chrome; ffmpeg for the GIF)
 ```
 
 ## Definition of done (for any task)
