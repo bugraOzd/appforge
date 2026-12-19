@@ -91,6 +91,12 @@ Rules:
 | Table | `dataset`, `columns`, optional `filterField` | `filter` | `selectedRow` (row or null) |
 | Chart (bar) | `dataset`, `groupBy` (`field`, optional `bucket: "day"`), `measure` (`count` or `{ avg: field }`), optional `filterField` | `filter` | none |
 | Detail | `fields` (list of columns to show) | `row` | none |
+| Metric (phase 9) | `dataset`, `measure`, `label`, `format`, `decimals` | `filters` | none |
+| Search (phase 9) | `placeholder` | none | `value` (string or null) |
+| Range (phase 9) | `dataset`, `field`, `kind` (`number` or `date`) | none | `value` (range or null) |
+| Pivot (phase 9) | `dataset`, `groupBy`, `measures` | `filters` | `selected` (string or null) |
+
+From schema version 4 (phase 9), data widgets read a `filters` list instead of the single `filter` slot and `filterField`; the Chart gains `chartType` and a `selected` write slot. See phase 9.
 
 Behaviour:
 - **Filter:** shows the distinct values of `field` as a single-select list with an "All" entry. "All" writes `null`.
@@ -222,6 +228,26 @@ Goal: turn a text-based PDF, such as a bank statement, into a table without the 
 - Out of scope: scanned PDFs (OCR) and editing data.
 - Test fixtures are synthetic PDFs built in the tests. Never commit real statements.
 - **Done when:** a synthetic two-page bank-style PDF (preamble, decimal commas, day-first dates, wrapped descriptions, repeated header) converts to the right rows, downloads as CSV and `.xlsx`, and can be added as a dataset; Data mode shows, searches and sorts it; no network request carries PDF data.
+
+### Phase 9: Aggregation, filters and analytics widgets
+Goal: make a spending dashboard (or a richer earthquake explorer) possible: totals, several filters at once, and more ways to look at grouped data.
+- **Measures and buckets:** a measure is `count` or one of `{ sum | avg | min | max: field }`. `groupBy.bucket` is `day`, `week` (ISO week, starting Monday, keyed by its Monday's date) or `month` (`YYYY-MM`), all in UTC. Existing `{ avg }` props stay valid.
+- **Schema version 4: variable types.** Variable `type` adds `number`, `range` (`{ from, to }`, each a number, an ISO date text or `null` for an open end) and `list` (an array of strings; empty means no filter).
+- **Schema version 4: several filters per widget.** Data widgets (Table, Chart, Metric, Pivot) replace the single `filter` read slot and `filterField` prop with a `filters` list on the widget: `[{ variable, field, op }]`, where `op` is `equals`, `in`, `contains` or `between`, and `field` is a column name or `*` (any column, for `contains`). Filters combine with AND. A variable that is `null` (or an empty list, or a range with both ends `null`) means no filter. `migrate` turns a version 3 `reads.filter` plus `filterField` into one `equals` entry. Validation checks that every filter variable exists, its type fits the `op` (`equals` and `contains`: string; `in`: list; `between`: range or number), and the field is not empty.
+- **New widgets:**
+  - **Metric:** one number (a measure over the filtered rows) with a label and a format (`number`, `currency` with a currency code, `percent`) and a number of decimals.
+  - **Search:** a text box that writes a `string` variable as the user types (debounced). Bound with `contains`, it matches case-insensitively.
+  - **Range:** `kind` is `number` or `date`; two inputs for the start and the end, prefilled with the column's minimum and maximum as hints; writes a `range` variable.
+  - **Pivot:** groups rows by a column (with optional bucket) and shows one column per measure plus a total row; sortable; clicking a group writes its key to a `string` variable.
+- **Chart:** gains `chartType`: `bar`, `line`, `area` or `pie`. An optional `selected` write slot receives the clicked group key; clicking it again writes `null`.
+- Test fixtures stay synthetic.
+- **Done when:** from a synthetic bank-style CSV, a dashboard with a total-spent Metric, a Search box, a month Range, a pie chart of sum per merchant, a Pivot and a Table can be built in the UI, and all widgets filter each other; version 3 documents open and behave as before; the earthquake sample still works.
+
+### Phase 10: Data cleanup and Map
+Goal: clean messy datasets (such as a PDF-converted statement) without editing the file, and show points on a map.
+- **Schema version 5: dataset cleanup rules** stored on the dataset (rules only, never rows): rename columns, force a column's type (`number`, `date` or `text`; cells that do not convert become empty and are counted), and exclude rows (a column is empty, or contains a text). Applied after parsing, so widgets and Data mode see the cleaned rows. Edited in the Datasets panel with a live preview.
+- **Map widget:** points from latitude and longitude columns, colour or size by a column, clicking a point writes `selectedRow`. The library (and map tiles, which need the network) is chosen with the maintainer at that step and added to section 7 with its reason.
+- **Done when:** the summary and payment rows of a synthetic statement can be excluded and its amount column forced to numbers without editing the file; the earthquake map shows points and drives the Detail panel.
 
 ## 10. Quality bar
 
