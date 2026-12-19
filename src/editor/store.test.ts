@@ -251,6 +251,17 @@ describe('suggestFilter', () => {
     })
   })
 
+  it('proposes "any column contains" for a Search box', () => {
+    const document = fixtureDocument()
+    document.variables.push({ id: 'search', type: 'string', default: null })
+    document.widgets.push({ id: 'search', type: 'search', props: {}, writes: { value: 'search' } })
+    expect(suggestFilter(document, 'search')).toEqual({
+      variable: 'search',
+      field: '*',
+      op: 'contains',
+    })
+  })
+
   it('falls back to the default operator of the variable type and no column', () => {
     const document = fixtureDocument()
     document.variables.push(

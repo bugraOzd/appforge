@@ -2,6 +2,7 @@ import { chartWidget } from './widgets/chart/index.ts'
 import { detailWidget } from './widgets/detail/index.ts'
 import { filterWidget } from './widgets/filter/index.ts'
 import { metricWidget } from './widgets/metric/index.ts'
+import { searchWidget } from './widgets/search/index.ts'
 import { tableWidget } from './widgets/table/index.ts'
 import type { RegisteredWidget } from './widgetTypes.ts'
 
@@ -16,4 +17,5 @@ export const registry: Readonly<Record<string, RegisteredWidget>> = {
   chart: chartWidget,
   detail: detailWidget,
   metric: metricWidget,
+  search: searchWidget,
 }

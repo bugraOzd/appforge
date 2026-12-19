@@ -92,7 +92,7 @@ Rules:
 | Chart (bar) | `dataset`, `groupBy` (`field`, optional `bucket: "day"`), `measure` (`count` or `{ avg: field }`), optional `filterField` | `filter` | none |
 | Detail | `fields` (list of columns to show) | `row` | none |
 | Metric (phase 9) | `dataset`, `measure`, `label`, `format`, `decimals` | `filters` | none |
-| Search (phase 9) | `placeholder` | none | `value` (string or null) |
+| Search (phase 9) | optional `label` | none | `value` (string or null) |
 | Range (phase 9) | `dataset`, `field`, `kind` (`number` or `date`) | none | `value` (range or null) |
 | Pivot (phase 9) | `dataset`, `groupBy`, `measures` | `filters` | `selected` (string or null) |
 
