@@ -259,6 +259,25 @@ function dropRepeatedHeaders(rows: readonly PlacedRow[]): PlacedRow[] {
   return rows.filter((row) => row === header || key(row.cells) !== headerKey)
 }
 
+/**
+ * Drops page furniture: one-cell lines that appear on every page once digits
+ * are ignored, such as "Page 1 of 3" or a running title. Lines with two or
+ * more filled cells are never dropped here, so a transaction stays.
+ */
+function dropPageFurniture(rows: readonly PlacedRow[]): PlacedRow[] {
+  const pages = new Set(rows.map((row) => row.page))
+  if (pages.size < 2) return [...rows]
+  const pattern = (row: PlacedRow) => row.cells.join('\u0000').replace(/\d+/g, '#')
+  const single = (row: PlacedRow) => row.cells.filter((cell) => cell !== '').length === 1
+  const pagesOf = new Map<string, Set<number>>()
+  for (const row of rows.filter(single)) {
+    const seen = pagesOf.get(pattern(row)) ?? new Set<number>()
+    seen.add(row.page)
+    pagesOf.set(pattern(row), seen)
+  }
+  return rows.filter((row) => !single(row) || pagesOf.get(pattern(row))?.size !== pages.size)
+}
+
 /** The page numbers present in the items, in order. */
 export function pageNumbers(items: readonly PdfTextItem[]): number[] {
   return [...new Set(items.map((item) => item.page))].sort((a, b) => a - b)
@@ -282,7 +301,7 @@ export function extractTable(
   const columns = findColumns(lines, minColumnGap)
   if (columns.length === 0) return []
   const placed = lines.map((line) => ({ ...line, cells: placeCells(line, columns) }))
-  const rows = dropRepeatedHeaders(placed)
+  const rows = dropPageFurniture(dropRepeatedHeaders(placed))
   const joined = (options.joinWrappedLines ?? true) ? joinWrapped(rows) : rows
   return collapsePreamble(joined.map((row) => row.cells))
 }

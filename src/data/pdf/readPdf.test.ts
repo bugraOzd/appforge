@@ -56,7 +56,7 @@ describe('a synthetic bank statement', () => {
     expect(options).toMatchObject({ skipLines: 2, decimal: ',', dateOrder: 'dmy' })
 
     const rows = parseCsvBytes(bytes, options)
-    expect(rows.slice(0, 5)).toEqual([
+    expect(rows).toEqual([
       { Date: '2026-12-01', Description: 'Opening balance', Amount: 1000 },
       { Date: '2026-12-02', Description: 'Grocery store', Amount: -42.1 },
       { Date: '2026-12-03', Description: 'Card payment Coffee shop, Main Street', Amount: -15.99 },

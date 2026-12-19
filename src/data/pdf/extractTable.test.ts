@@ -100,6 +100,26 @@ describe('extractTable', () => {
     expect(rows).toHaveLength(5)
   })
 
+  it('drops a footer that is on every page', () => {
+    const items = [
+      ...transactionLines(1, 100),
+      ...line(1, 800, [TEXT, 'Page 1 of 2']),
+      ...transactionLines(2, 60),
+      ...line(2, 800, [TEXT, 'Page 2 of 2']),
+    ]
+    expect(extractTable(items).flat()).not.toContain('Page 1 of 2')
+    expect(extractTable(items)).toHaveLength(5)
+  })
+
+  it('keeps a one-cell line that is not on every page', () => {
+    const items = [
+      ...transactionLines(1, 100),
+      ...line(1, 800, [TEXT, 'Carried forward']),
+      ...transactionLines(2, 60),
+    ]
+    expect(extractTable(items).flat()).toContain('Carried forward')
+  })
+
   it('reads only the chosen pages', () => {
     const items = [
       ...transactionLines(1, 100),

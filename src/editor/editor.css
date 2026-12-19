@@ -470,6 +470,8 @@
 
 .af-column-summary-scroll {
   overflow: auto;
+  width: fit-content;
+  max-width: 100%;
   background: #fff;
 }
 

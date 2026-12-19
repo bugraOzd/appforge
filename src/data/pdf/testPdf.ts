@@ -60,8 +60,8 @@ export function buildTestPdf(texts: readonly TestPdfText[], pageCount?: number):
 
 /**
  * A synthetic two-page bank statement: a preamble, day-first dates, decimal
- * commas, a wrapped description and the header repeated on page 2. No real
- * person or account.
+ * commas, a wrapped description, the header repeated on page 2 and a page
+ * footer on each page. No real person or account.
  */
 export function syntheticStatementPdf(): Uint8Array {
   const header = (page: number, y: number): TestPdfText[] => [
@@ -82,6 +82,7 @@ export function syntheticStatementPdf(): Uint8Array {
     ...row(1, 155, '02.12.2026', 'Grocery store', '-42,10'),
     ...row(1, 170, '03.12.2026', 'Card payment', '-15,99'),
     { page: 1, x: 130, y: 185, text: 'Coffee shop, Main Street' },
+    { page: 1, x: 250, y: 800, text: 'Page 1 of 2' },
     ...header(2, 60),
     ...row(2, 80, '15.12.2026', 'Salary', '2.500,00'),
     ...row(2, 95, '20.12.2026', 'Rent', '-900,00'),
