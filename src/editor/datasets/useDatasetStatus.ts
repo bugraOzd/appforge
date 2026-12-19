@@ -1,12 +1,12 @@
 import { useEffect, useState } from 'react'
 import { sourceKey } from '../../data/cache.ts'
 import { MissingFileError } from '../../data/file.ts'
-import type { DatasetSource } from '../../schema/index.ts'
+import type { DatasetSource, Row } from '../../schema/index.ts'
 import { useEditorServices } from '../services.ts'
 
-export type DatasetStatus =
+export type DatasetRows =
   | { state: 'loading' }
-  | { state: 'loaded'; rows: number; columns: number }
+  | { state: 'loaded'; rows: readonly Row[] }
   | {
       state: 'failed'
       message: string
@@ -14,31 +14,35 @@ export type DatasetStatus =
       missingFile: boolean
     }
 
+export type DatasetStatus =
+  | { state: 'loading' }
+  | { state: 'loaded'; rows: number; columns: number }
+  | Extract<DatasetRows, { state: 'failed' }>
+
 /**
- * Loads the dataset with the editor's loader and says how it went. `retry`
- * loads again; the shared cache forgets failed loads, so this really refetches.
+ * Loads a dataset's rows with the editor's loader. `retry` loads again; the
+ * shared cache forgets failed loads, so this really refetches.
  */
-export function useDatasetStatus(source: DatasetSource): {
-  status: DatasetStatus
+export function useDatasetRows(source: DatasetSource): {
+  result: DatasetRows
   retry: () => void
 } {
   const { loader } = useEditorServices()
   const [attempt, setAttempt] = useState(0)
   const key = `${sourceKey(source)}#${attempt}`
-  const [result, setResult] = useState<{ key: string; status: DatasetStatus } | null>(null)
+  const [loaded, setLoaded] = useState<{ key: string; result: DatasetRows } | null>(null)
   const sourceJson = JSON.stringify(source)
 
   useEffect(() => {
     let cancelled = false
     loader(JSON.parse(sourceJson) as DatasetSource).then(
       (rows) => {
-        const columns = Object.keys(rows[0] ?? {}).length
-        if (!cancelled) setResult({ key, status: { state: 'loaded', rows: rows.length, columns } })
+        if (!cancelled) setLoaded({ key, result: { state: 'loaded', rows } })
       },
       (error: unknown) => {
         const message = error instanceof Error ? error.message : String(error)
         const missingFile = error instanceof MissingFileError
-        if (!cancelled) setResult({ key, status: { state: 'failed', message, missingFile } })
+        if (!cancelled) setLoaded({ key, result: { state: 'failed', message, missingFile } })
       },
     )
     return () => {
@@ -47,7 +51,24 @@ export function useDatasetStatus(source: DatasetSource): {
   }, [key, loader, sourceJson])
 
   return {
-    status: result?.key === key ? result.status : { state: 'loading' },
+    result: loaded?.key === key ? loaded.result : { state: 'loading' },
     retry: () => setAttempt((count) => count + 1),
   }
+}
+
+/** Loads the dataset and says how it went, as a row and column count. */
+export function useDatasetStatus(source: DatasetSource): {
+  status: DatasetStatus
+  retry: () => void
+} {
+  const { result, retry } = useDatasetRows(source)
+  const status: DatasetStatus =
+    result.state === 'loaded'
+      ? {
+          state: 'loaded',
+          rows: result.rows.length,
+          columns: Object.keys(result.rows[0] ?? {}).length,
+        }
+      : result
+  return { status, retry }
 }

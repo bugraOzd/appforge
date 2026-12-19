@@ -414,3 +414,66 @@
 .af-download-buttons {
   margin-bottom: 12px;
 }
+
+.af-data-view {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+}
+
+.af-data-view:focus {
+  outline: none;
+}
+
+.af-data-picker {
+  margin: 0;
+}
+
+.af-data-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+.af-data-toolbar .bp6-input-group {
+  width: min(320px, 100%);
+}
+
+.af-data-toolbar .af-download-buttons {
+  margin: 0 0 0 auto;
+}
+
+.af-data-count {
+  font-size: 0.8125rem;
+  color: #5f6b7c;
+}
+
+.af-data-table {
+  display: flex;
+  flex-direction: column;
+  background: #fff;
+  border: 1px solid #dce0e5;
+  border-radius: 4px;
+}
+
+.af-data-table .af-table-scroll {
+  height: max(300px, calc(100vh - 260px));
+}
+
+.af-column-summary p {
+  margin: 0 0 6px;
+  font-size: 0.8125rem;
+  color: #5f6b7c;
+}
+
+.af-column-summary-scroll {
+  overflow: auto;
+  background: #fff;
+}
+
+.af-column-summary .af-num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}

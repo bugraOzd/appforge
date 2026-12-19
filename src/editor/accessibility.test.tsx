@@ -33,6 +33,16 @@ describe('Accessibility (axe)', () => {
     expect(await violations()).toEqual([])
   })
 
+  it('finds no violations in data mode, on both tabs', async () => {
+    renderWithEditor(<Editor />)
+    fireEvent.click(screen.getByRole('radio', { name: 'Data' }))
+    await screen.findByRole('table')
+    expect(await violations()).toEqual([])
+    fireEvent.click(screen.getByRole('tab', { name: 'Column summary' }))
+    await screen.findByRole('region', { name: 'Column summary' })
+    expect(await violations()).toEqual([])
+  })
+
   it('finds no violations in preview', async () => {
     renderWithEditor(<Editor />)
     fireEvent.click(screen.getByRole('radio', { name: 'Preview' }))

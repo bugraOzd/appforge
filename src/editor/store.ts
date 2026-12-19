@@ -235,7 +235,8 @@ export const {
   datasetRemoved,
 } = documentSlice.actions
 
-export type EditorMode = 'edit' | 'preview'
+/** Edit the app, try it, or look through the data of its datasets. */
+export type EditorMode = 'edit' | 'preview' | 'data'
 
 /** Whether the latest document is in browser storage. */
 export interface SaveState {

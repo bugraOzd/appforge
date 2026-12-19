@@ -13,6 +13,7 @@ import { useRef, useState } from 'react'
 import { ProblemList } from '../runtime/ProblemList.tsx'
 import { AppRuntime } from '../runtime/AppRuntime.tsx'
 import { Canvas } from './canvas/Canvas.tsx'
+import { DataView } from './data/DataView.tsx'
 import { DatasetsPanel } from './datasets/DatasetsPanel.tsx'
 import { FileActions } from './FileActions.tsx'
 import { redo, undo } from './history.ts'
@@ -23,7 +24,13 @@ import { useDocumentProblems } from './problems.ts'
 import { Palette } from './palette/Palette.tsx'
 import { PropertyPanel } from './properties/PropertyPanel.tsx'
 import { useEditorServices } from './services.ts'
-import { documentReplaced, emptyDocument, modeChanged, widgetSelected } from './store.ts'
+import {
+  documentReplaced,
+  emptyDocument,
+  modeChanged,
+  widgetSelected,
+  type EditorMode,
+} from './store.ts'
 import { StartupNotice } from './StartupNotice.tsx'
 import { shortcutLabel, useUndoShortcuts } from './undoShortcuts.ts'
 import { useAutosave } from './useAutosave.ts'
@@ -33,7 +40,18 @@ import './editor.css'
 const modes = [
   { label: 'Edit', value: 'edit' },
   { label: 'Preview', value: 'preview' },
-] as const
+  { label: 'Data', value: 'data' },
+] as const satisfies readonly { label: string; value: EditorMode }[]
+
+const skipTargets: Record<EditorMode, { href: string; label: string }> = {
+  edit: { href: '#af-canvas', label: 'Skip to canvas' },
+  preview: { href: '#af-preview', label: 'Skip to app' },
+  data: { href: '#af-data', label: 'Skip to data' },
+}
+
+function isMode(value: string): value is EditorMode {
+  return modes.some((mode) => mode.value === value)
+}
 
 interface EditorProps {
   /** Shown once at the top, e.g. when the autosaved app could not be opened. */
@@ -56,8 +74,8 @@ export function Editor({ startupNotice = null }: EditorProps) {
 
   return (
     <div className="af-editor">
-      <a className="af-skip-link" href={mode === 'edit' ? '#af-canvas' : '#af-preview'}>
-        {mode === 'edit' ? 'Skip to canvas' : 'Skip to app'}
+      <a className="af-skip-link" href={skipTargets[mode].href}>
+        {skipTargets[mode].label}
       </a>
       <header>
         <Navbar className="af-navbar">
@@ -98,9 +116,7 @@ export function Editor({ startupNotice = null }: EditorProps) {
               aria-label="Mode"
               options={[...modes]}
               value={mode}
-              onValueChange={(value) =>
-                dispatch(modeChanged(value === 'preview' ? 'preview' : 'edit'))
-              }
+              onValueChange={(value) => dispatch(modeChanged(isMode(value) ? value : 'edit'))}
             />
           </NavbarGroup>
         </Navbar>
@@ -121,13 +137,15 @@ export function Editor({ startupNotice = null }: EditorProps) {
             <PropertyPanel />
           </main>
         </PaletteDragContext>
-      ) : (
+      ) : null}
+      {mode === 'preview' ? (
         // Mounted fresh on every switch, so the preview always runs the
         // current document with its variables at their defaults.
         <main id="af-preview" className="af-preview" aria-label="Preview" tabIndex={-1}>
           <AppRuntime document={document} loader={loader} />
         </main>
-      )}
+      ) : null}
+      {mode === 'data' ? <DataView /> : null}
       <Alert
         isOpen={confirmingNew}
         intent="danger"
