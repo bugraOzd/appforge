@@ -6,8 +6,8 @@ import type { RegisteredWidget } from './widgetTypes.ts'
 
 /**
  * Every widget type the runtime can render, keyed by the document's widget
- * `type`. To add a widget, add one entry here. Document validation and (from
- * Phase 2) the editor palette and property panel read this map.
+ * `type`. To add a widget, add one entry here. Document validation, the
+ * editor palette and the property panel read this map.
  */
 export const registry: Readonly<Record<string, RegisteredWidget>> = {
   filter: filterWidget,
