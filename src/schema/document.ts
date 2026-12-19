@@ -61,8 +61,16 @@ export const fileSourceSchema = z
   })
   .strict()
 
+/**
+ * A URL that returns JSON. `path` is a dotted path to the array of rows,
+ * such as `data.items`; without it the whole response must be the array.
+ */
+export const jsonSourceSchema = z
+  .object({ type: z.literal('json'), url: urlSchema, path: z.string().min(1).optional() })
+  .strict()
+
 /** The source types, in the order the editor offers them. */
-export const sourceTypes = ['csv', 'file', 'graphql'] as const
+export const sourceTypes = ['csv', 'file', 'json', 'graphql'] as const
 
 /**
  * The `type` is checked on its own first, so an unknown type gets a message
@@ -71,7 +79,14 @@ export const sourceTypes = ['csv', 'file', 'graphql'] as const
 export const datasetSourceSchema = z
   .object({ type: z.enum(sourceTypes) })
   .loose()
-  .pipe(z.discriminatedUnion('type', [csvSourceSchema, fileSourceSchema, graphqlSourceSchema]))
+  .pipe(
+    z.discriminatedUnion('type', [
+      csvSourceSchema,
+      fileSourceSchema,
+      jsonSourceSchema,
+      graphqlSourceSchema,
+    ]),
+  )
 
 export const datasetSchema = z.object({
   id: idSchema,
