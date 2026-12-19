@@ -36,7 +36,7 @@ Three parts, one contract.
 2. **Document** (`src/schema`): a versioned, zod-validated JSON document. It is the only thing the editor and runtime share.
 3. **Runtime** (`src/runtime`): reads a document and renders the app. Owns the widget registry, the variable store and data access. **The runtime must not import anything from `src/editor`.** Preview mode in the editor mounts the same runtime component.
 
-A fourth part, the **data layer** (`src/data`), loads datasets for the runtime. Phase 1 reads CSV. Phase 5 adds a GraphQL source behind the same interface.
+A fourth part, the **data layer** (`src/data`), loads datasets for the runtime. Phase 1 reads CSV. Phase 5 adds a GraphQL source behind the same interface. Phase 7 adds local files, pasted text and JSON URLs behind that same interface.
 
 Rule of thumb: if you are about to import across a boundary in the wrong direction, add a type to `src/schema` instead.
 
@@ -200,6 +200,16 @@ Build phase by phase. At the end of each phase: all tests pass, CI is green, the
 - Accessibility pass: keyboard navigation of the canvas, table selection and focus order, labels on controls.
 - GitHub Pages deployment workflow and a live demo link.
 - **Done when:** a stranger can open the demo link, understand it from the README, and build an app in two minutes.
+
+### Phase 7: Data sources
+Goal: build apps on any tabular data, not only the earthquake sample (for example a bank-transaction export), without the data leaving the browser.
+- Schema version 3. New dataset source types: `file` (a CSV file uploaded or pasted in the editor) and `json` (a JSON URL with an optional dotted `path` to the rows array). `csv` and `file` sources take optional parse options: delimiter, decimal mark, lines to skip above the header, text encoding and date order.
+- **Rule: local files stay in the browser.** An uploaded or pasted file is kept in IndexedDB. The document holds only a reference (`fileId` and file name), never the rows, so exports and autosave never contain the user's data. A document opened in another browser asks for the file again. On startup, stored files that the restored document no longer references are deleted.
+- The CSV parser is general, not tied to one bank's format: options are detected from the file and can be changed by hand, with a preview of the parsed rows.
+- A document can hold several datasets. The Datasets panel can add, rename (widgets follow the new id) and remove datasets; removing a dataset that a widget uses is refused with an explanation.
+- JSON rows: nested objects are flattened one level into dotted keys; deeper values and arrays become JSON text. A JSON URL must allow cross-origin requests (CORS); the README says so.
+- Test fixtures are synthetic. Never commit real bank or personal data.
+- **Done when:** a synthetic bank-style CSV (semicolons, decimal commas, preamble lines, day-first dates, a non-UTF-8 encoding) can be uploaded, previewed and used by all four widgets; pasted text and a JSON URL work the same way; older documents still open; exports contain no file rows.
 
 ## 10. Quality bar
 
