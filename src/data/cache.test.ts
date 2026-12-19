@@ -6,7 +6,7 @@ const csv = (url: string): DatasetSource => ({ type: 'csv', url })
 
 describe('withCache', () => {
   it('loads each source once', async () => {
-    const loader = vi.fn((source: DatasetSource) => Promise.resolve([{ url: source.url }]))
+    const loader = vi.fn(async () => [{ ok: true }])
     const cached = withCache(loader)
     const [a, b] = await Promise.all([cached(csv('/a.csv')), cached(csv('/a.csv'))])
     await cached(csv('/b.csv'))
@@ -21,6 +21,16 @@ describe('withCache', () => {
     await cached({ type: 'graphql', url: '/graphql', query: '{ a { b } }' })
     await cached({ type: 'graphql', url: '/graphql', query: '{ a { c } }' })
     await cached({ query: '{ a { c } }', url: '/graphql', type: 'graphql' })
+    expect(loader).toHaveBeenCalledTimes(3)
+  })
+
+  it('tells sources with different parse options apart, in any field order', async () => {
+    const loader = vi.fn(async () => [])
+    const cached = withCache(loader)
+    await cached({ type: 'csv', url: '/a.csv' })
+    await cached({ type: 'csv', url: '/a.csv', options: { delimiter: ';', decimal: ',' } })
+    await cached({ options: { decimal: ',', delimiter: ';' }, url: '/a.csv', type: 'csv' })
+    await cached({ type: 'csv', url: '/a.csv', options: { delimiter: ';' } })
     expect(loader).toHaveBeenCalledTimes(3)
   })
 
