@@ -112,6 +112,7 @@
 
 .af-canvas {
   position: relative;
+  /* CANVAS_MIN_HEIGHT in layout.ts; also holds the space before the grid mounts. */
   min-height: 480px;
   background-color: #fff;
   background-image:

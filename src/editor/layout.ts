@@ -1,6 +1,6 @@
 import { verticalCompactor } from 'react-grid-layout/core'
 import type { LayoutItem } from '../schema/index.ts'
-import { GRID_COLUMNS } from '../runtime/grid.ts'
+import { GRID_COLUMNS, GRID_GAP, ROW_HEIGHT } from '../runtime/grid.ts'
 
 /** Keeps only the fields the document stores; react-grid-layout adds more. */
 export function toLayoutItem(item: LayoutItem): LayoutItem {
@@ -29,6 +29,19 @@ export function compactLayout(layout: readonly LayoutItem[]): LayoutItem[] {
 /** The first free row below every item. */
 export function bottomOf(layout: readonly LayoutItem[]): number {
   return layout.reduce((max, item) => Math.max(max, item.y + item.h), 0)
+}
+
+/** The canvas is never shorter than this, in pixels. */
+export const CANVAS_MIN_HEIGHT = 480
+
+/**
+ * The height of the canvas grid in pixels: the widgets plus `roomRows` free
+ * rows below them, and at least the canvas minimum. react-grid-layout only
+ * accepts drops over its own element, which is otherwise exactly as tall as
+ * the widgets, so the empty space below them would refuse drops.
+ */
+export function dropAreaHeight(layout: readonly LayoutItem[], roomRows: number): number {
+  return Math.max(CANVAS_MIN_HEIGHT, (bottomOf(layout) + roomRows) * (ROW_HEIGHT + GRID_GAP))
 }
 
 export type ArrowKey = 'ArrowLeft' | 'ArrowRight' | 'ArrowUp' | 'ArrowDown'

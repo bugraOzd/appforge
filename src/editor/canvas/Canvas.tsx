@@ -7,7 +7,7 @@ import type { LayoutItem } from '../../schema/index.ts'
 import { useEditorDispatch, useEditorSelector } from '../hooks.ts'
 import { usePaletteDrag } from '../paletteDrag.ts'
 import { useDocumentProblems } from '../problems.ts'
-import type { ArrowKey } from '../layout.ts'
+import { dropAreaHeight, type ArrowKey } from '../layout.ts'
 import { addWidget, layoutChanged, nudgeWidget, widgetDeleted, widgetSelected } from '../store.ts'
 import { WidgetCard } from './WidgetCard.tsx'
 
@@ -25,6 +25,10 @@ const gridConfig = {
   margin: [GRID_GAP, GRID_GAP] as [number, number],
   containerPadding: [0, 0] as [number, number],
 }
+// Free rows kept below the widgets, so the tallest widget can be dropped there.
+const DROP_ROOM_ROWS = Math.max(
+  ...Object.values(registry).map((definition) => definition.defaultSize.h),
+)
 // Buttons inside a card (such as Delete) are clicked, not dragged.
 const dragConfig = { cancel: 'button' }
 
@@ -117,6 +121,7 @@ export function Canvas() {
         {mounted ? (
           <GridLayout
             width={width}
+            style={{ minHeight: dropAreaHeight(layout, DROP_ROOM_ROWS) }}
             layout={layout}
             gridConfig={gridConfig}
             dragConfig={dragConfig}

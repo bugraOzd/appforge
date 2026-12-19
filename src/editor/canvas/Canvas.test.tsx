@@ -69,6 +69,13 @@ describe('Canvas and palette', () => {
     ])
   })
 
+  it('stretches the grid below the widgets, where drops would otherwise be refused', () => {
+    const { container } = renderCanvas()
+    const grid = container.querySelector<HTMLElement>('.react-grid-layout')
+    // Widgets end at row 10; the tallest default widget is 6 rows; 60px per row.
+    expect(grid?.style.minHeight).toBe(`${16 * 60}px`)
+  })
+
   it('shows a hint on an empty canvas', () => {
     renderCanvas()
     for (const name of ['filter', 'table', 'chart', 'detail']) {

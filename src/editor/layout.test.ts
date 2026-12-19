@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { fixtureDocument } from '../runtime/testFixtures.ts'
 import type { LayoutItem } from '../schema/index.ts'
-import { keyboardLayoutChange, type ArrowKey } from './layout.ts'
+import { CANVAS_MIN_HEIGHT, dropAreaHeight, keyboardLayoutChange, type ArrowKey } from './layout.ts'
 import { createEditorStore, layoutChanged } from './store.ts'
 
 // Fixture layout:  filter (0,0 3x2)  chart (3,0 6x2)  detail (9,0 3x10)
@@ -71,5 +71,16 @@ describe('keyboardLayoutChange', () => {
 
   it('ignores unknown widgets', () => {
     expect(keyboardLayoutChange(fixtureDocument().layout, 'nope', 'ArrowLeft', false)).toEqual([])
+  })
+})
+
+describe('dropAreaHeight', () => {
+  it('keeps free rows below the widgets so drops there are accepted', () => {
+    // The fixture's lowest widget ends at row 10; 6 more rows of 48px plus a 12px gap.
+    expect(dropAreaHeight(fixtureDocument().layout, 6)).toBe(16 * 60)
+  })
+
+  it('is never shorter than the canvas', () => {
+    expect(dropAreaHeight([], 6)).toBe(CANVAS_MIN_HEIGHT)
   })
 })
