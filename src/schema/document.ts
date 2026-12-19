@@ -1,7 +1,7 @@
 import { z } from 'zod'
 
 /** The document version this build reads and writes. */
-export const CURRENT_VERSION = 3
+export const CURRENT_VERSION = 4
 
 const idSchema = z.string().min(1, 'Must not be empty')
 
@@ -93,10 +93,43 @@ export const datasetSchema = z.object({
   source: datasetSourceSchema,
 })
 
-export const variableTypeSchema = z.enum(['string', 'row'])
+/**
+ * `string`: one text value. `list`: several text values (empty means none).
+ * `range`: a `{ from, to }` pair of numbers or ISO dates. `row`: one dataset row.
+ */
+export const variableTypeSchema = z.enum(['string', 'list', 'range', 'row'])
+
+/** One end of a range: a number, an ISO date text, or `null` for an open end. */
+const rangeEndSchema = z.union([z.number(), z.string(), z.null()])
+export const rangeValueSchema = z.object({ from: rangeEndSchema, to: rangeEndSchema }).strict()
 
 /** The value a variable can hold at runtime. `null` means "no value". */
-export const variableValueSchema = z.union([z.string(), rowSchema, z.null()])
+export const variableValueSchema = z.union([
+  z.string(),
+  z.array(z.string()),
+  rangeValueSchema,
+  rowSchema,
+  z.null(),
+])
+
+/** A variable value as a row (any plain object), or `null` if it is not one. */
+export function asRow(value: VariableValue | undefined): Row | null {
+  return typeof value === 'object' && value !== null && !Array.isArray(value) ? value : null
+}
+
+/** Whether a non-null value fits a variable type. */
+export function valueMatchesType(type: VariableType, value: VariableValue): boolean {
+  switch (type) {
+    case 'string':
+      return typeof value === 'string'
+    case 'list':
+      return Array.isArray(value)
+    case 'range':
+      return rangeValueSchema.safeParse(value).success
+    case 'row':
+      return asRow(value) !== null
+  }
+}
 
 export const variableSchema = z
   .object({
@@ -107,9 +140,7 @@ export const variableSchema = z
   .superRefine((variable, ctx) => {
     const value = variable.default
     if (value === null) return
-    const matches =
-      variable.type === 'string' ? typeof value === 'string' : typeof value === 'object'
-    if (!matches) {
+    if (!valueMatchesType(variable.type, value)) {
       ctx.addIssue({
         code: 'custom',
         path: ['default'],
@@ -132,6 +163,28 @@ export const layoutItemSchema = z.object({
 /** Maps a widget's slot name to a variable id. */
 export const slotBindingsSchema = z.record(z.string(), idSchema)
 
+/** How a filter compares its column with its variable's value. */
+export const filterOps = ['equals', 'contains', 'in', 'between'] as const
+
+/** The variable type each filter operator reads. */
+export const filterOpVariableType = {
+  equals: 'string',
+  contains: 'string',
+  in: 'list',
+  between: 'range',
+} as const satisfies Record<(typeof filterOps)[number], VariableType>
+
+/** The `field` of a `contains` filter that searches every column. */
+export const ANY_COLUMN = '*'
+
+/**
+ * One filter of a data widget: keep the rows whose `field` matches the value
+ * of `variable` under `op`. A widget's filters combine with AND.
+ */
+export const widgetFilterSchema = z
+  .object({ variable: idSchema, field: z.string(), op: z.enum(filterOps) })
+  .strict()
+
 /**
  * The widget envelope. `props` stays a generic object here: each widget type's
  * props schema lives in the runtime registry and is checked by
@@ -143,6 +196,7 @@ export const widgetSchema = z.object({
   props: z.record(z.string(), z.unknown()),
   reads: slotBindingsSchema.optional(),
   writes: slotBindingsSchema.optional(),
+  filters: z.array(widgetFilterSchema).optional(),
 })
 
 export const appDocumentSchema = z.object({
@@ -160,6 +214,9 @@ export type DatasetSource = z.infer<typeof datasetSourceSchema>
 export type Dataset = z.infer<typeof datasetSchema>
 export type VariableType = z.infer<typeof variableTypeSchema>
 export type VariableValue = z.infer<typeof variableValueSchema>
+export type RangeValue = z.infer<typeof rangeValueSchema>
+export type FilterOp = (typeof filterOps)[number]
+export type WidgetFilter = z.infer<typeof widgetFilterSchema>
 export type Variable = z.infer<typeof variableSchema>
 export type LayoutItem = z.infer<typeof layoutItemSchema>
 export type Widget = z.infer<typeof widgetSchema>

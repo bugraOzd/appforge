@@ -6,7 +6,7 @@ describe('export and import', () => {
   it('round-trips a document', () => {
     const document = fixtureDocument()
     const json = documentToJson(document)
-    expect(json).toContain('\n  "version": 3,')
+    expect(json).toContain('\n  "version": 4,')
     expect(parseImport(json)).toEqual({ ok: true, document })
   })
 
@@ -20,12 +20,12 @@ describe('export and import', () => {
 
   it('lists every problem of an invalid document in plain language', () => {
     const document = fixtureDocument()
-    document.widgets[1]!.reads = { filter: 'missing' }
+    document.widgets[1]!.filters = [{ variable: 'missing', field: 'magType', op: 'equals' }]
     document.layout.pop()
     const result = parseImport(JSON.stringify(document))
     if (result.ok) throw new Error('Expected errors')
     expect(result.errors.map((error) => error.message)).toEqual([
-      'Table "table": the "Filter" input uses the variable "missing", which does not exist.',
+      'Table "table": filter 1 uses the variable "missing", which does not exist.',
       'Detail "detail": it has no place on the canvas.',
     ])
   })
@@ -34,7 +34,7 @@ describe('export and import', () => {
     const result = parseImport(JSON.stringify({ ...fixtureDocument(), version: 9 }))
     if (result.ok) throw new Error('Expected errors')
     expect(result.errors[0]?.message).toBe(
-      'Unsupported document version 9. This app supports versions 1 to 3.',
+      'Unsupported document version 9. This app supports versions 1 to 4.',
     )
   })
 })

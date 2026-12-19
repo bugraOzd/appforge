@@ -10,21 +10,12 @@ import { z } from 'zod'
 export interface PropHint {
   label?: string
   control?: 'dataset' | 'column'
-  /**
-   * For an optional column: when it is empty, the runtime uses the id of the
-   * variable bound to this read slot instead (SPEC section 4, `filterField`).
-   */
-  defaultsToSlot?: string
 }
 
 export const propHints = z.registry<PropHint>()
 
 /** A string field holding a dataset id. */
 export const datasetProp = () => z.string().register(propHints, { control: 'dataset' })
-
-/** The optional column a data widget's `filter` slot compares; defaults to the variable id. */
-export const filterFieldProp = () =>
-  z.string().register(propHints, { control: 'column', defaultsToSlot: 'filter' }).optional()
 
 /** A string field holding a column name of the widget's dataset. */
 export const columnProp = (label?: string) =>

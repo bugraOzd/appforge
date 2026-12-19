@@ -1,3 +1,4 @@
+import { asRow } from '../../../schema/index.ts'
 import { cellToText } from '../../filter.ts'
 import type { WidgetComponentProps } from '../../widgetTypes.ts'
 import { ConfigureHint } from '../ConfigureHint.tsx'
@@ -6,8 +7,8 @@ import type { DetailProps } from './index.ts'
 
 export function DetailWidget({ props, inputs }: WidgetComponentProps<DetailProps>) {
   if (props.fields.length === 0) return <ConfigureHint title="Choose fields to show" />
-  const row = inputs['row']
-  if (row === null || row === undefined || typeof row !== 'object') {
+  const row = asRow(inputs['row'])
+  if (row === null) {
     return <EmptyState title="Nothing selected" description="Select a row to see its details." />
   }
   return (

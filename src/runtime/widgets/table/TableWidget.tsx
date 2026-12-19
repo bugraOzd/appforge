@@ -1,16 +1,16 @@
 import { HTMLTable } from '@blueprintjs/core'
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
-import type { Row, VariableValue } from '../../../schema/index.ts'
+import { asRow, type Row, type VariableValue } from '../../../schema/index.ts'
 import { cellToText, sortRows, type SortDirection } from '../../filter.ts'
 import type { WidgetComponentProps } from '../../widgetTypes.ts'
 import { ConfigureHint } from '../ConfigureHint.tsx'
-import { filterBySlot } from '../filterInput.ts'
 import type { TableProps } from './index.ts'
 import { useScrollViewport } from './useScrollViewport.ts'
 import { TABLE_ROW_HEIGHT, nextRowIndex, scrollTopToShow, visibleRange } from './virtualRows.ts'
 
-function sameRow(row: Row, selected: VariableValue | undefined): boolean {
-  if (selected === null || selected === undefined || typeof selected !== 'object') return false
+function sameRow(row: Row, value: VariableValue | undefined): boolean {
+  const selected = asRow(value)
+  if (selected === null) return false
   if (row === selected) return true
   const keys = Object.keys(row)
   return (
@@ -24,14 +24,7 @@ function sameRow(row: Row, selected: VariableValue | undefined): boolean {
  * rows with the arrow keys, Page Up/Down, Home and End, and select with Enter
  * or Space; the table body is a single tab stop.
  */
-export function TableWidget({
-  props,
-  rows,
-  inputs,
-  outputs,
-  reads,
-  write,
-}: WidgetComponentProps<TableProps>) {
+export function TableWidget({ props, rows, outputs, write }: WidgetComponentProps<TableProps>) {
   const [sort, setSort] = useState<{ field: string; direction: SortDirection } | null>(null)
   const [activeIndex, setActiveIndex] = useState(0)
   const scrollRef = useRef<HTMLDivElement>(null)
@@ -40,10 +33,10 @@ export function TableWidget({
   const focusRequestRef = useRef<number | null>(null)
   const viewport = useScrollViewport(scrollRef)
 
-  const visibleRows = useMemo(() => {
-    const filtered = filterBySlot(rows, inputs, reads, props.filterField)
-    return sort ? sortRows(filtered, sort.field, sort.direction) : filtered
-  }, [rows, inputs, reads, props.filterField, sort])
+  const visibleRows = useMemo(
+    () => (sort ? sortRows(rows, sort.field, sort.direction) : rows),
+    [rows, sort],
+  )
 
   const active = Math.min(activeIndex, Math.max(visibleRows.length - 1, 0))
   const { start, end } = visibleRange(visibleRows.length, viewport.firstVisibleRow, viewport.height)

@@ -15,8 +15,9 @@ const contracts: WidgetContracts = {
   table: {
     label: 'Table',
     propsSchema: z.object({ dataset: z.string(), columns: z.array(z.string()) }),
-    reads: { filter: 'string' },
+    reads: {},
     writes: { selectedRow: 'row' },
+    filterable: true,
   },
   detail: {
     label: 'Detail',
@@ -28,11 +29,13 @@ const contracts: WidgetContracts = {
 
 function validDocument(): AppDocument {
   return {
-    version: 3,
+    version: 4,
     datasets: [{ id: 'earthquakes', source: { type: 'csv', url: '/data/earthquakes.csv' } }],
     variables: [
       { id: 'magType', type: 'string', default: null },
       { id: 'selectedQuake', type: 'row', default: null },
+      { id: 'types', type: 'list', default: ['ml'] },
+      { id: 'magRange', type: 'range', default: { from: 2, to: null } },
     ],
     layout: [
       { i: 'w1', x: 0, y: 0, w: 3, h: 4 },
@@ -50,8 +53,13 @@ function validDocument(): AppDocument {
         id: 'w2',
         type: 'table',
         props: { dataset: 'earthquakes', columns: ['time', 'mag'] },
-        reads: { filter: 'magType' },
         writes: { selectedRow: 'selectedQuake' },
+        filters: [
+          { variable: 'magType', field: 'magType', op: 'equals' },
+          { variable: 'types', field: 'type', op: 'in' },
+          { variable: 'magRange', field: 'mag', op: 'between' },
+          { variable: 'magType', field: '*', op: 'contains' },
+        ],
       },
       { id: 'w3', type: 'detail', props: { fields: ['mag'] }, reads: { row: 'selectedQuake' } },
     ],
@@ -78,10 +86,10 @@ describe('validateDocument', () => {
   })
 
   it('rejects an unsupported version', () => {
-    expect(errorsFor({ ...validDocument(), version: 4 })).toEqual([
+    expect(errorsFor({ ...validDocument(), version: 5 })).toEqual([
       {
         path: 'version',
-        message: 'Unsupported document version 4. This app supports versions 1 to 3.',
+        message: 'Unsupported document version 5. This app supports versions 1 to 4.',
       },
     ])
   })
@@ -100,6 +108,61 @@ describe('validateDocument', () => {
       {
         path: 'variables.0.default',
         message: 'Variable 1: the default value does not match the variable type "string".',
+      },
+    ])
+  })
+
+  it('rejects list and range defaults of the wrong shape', () => {
+    const doc = validDocument()
+    doc.variables[2] = { id: 'types', type: 'list', default: 'ml' }
+    doc.variables[3] = { id: 'magRange', type: 'range', default: ['a'] }
+    expect(errorsFor(doc).map((error) => error.path)).toEqual([
+      'variables.2.default',
+      'variables.3.default',
+    ])
+  })
+
+  it('reports filters with a missing or mismatched variable, an empty column or a misused *', () => {
+    const doc = validDocument()
+    doc.widgets[1]!.filters = [
+      { variable: 'nope', field: 'mag', op: 'equals' },
+      { variable: 'magType', field: 'mag', op: 'between' },
+      { variable: 'types', field: '', op: 'in' },
+      { variable: 'magType', field: '*', op: 'equals' },
+    ]
+    expect(errorsFor(doc)).toEqual([
+      {
+        path: 'widgets.1.filters.0.variable',
+        message: 'Table "w2": filter 1 uses the variable "nope", which does not exist.',
+        widgetId: 'w2',
+      },
+      {
+        path: 'widgets.1.filters.1.variable',
+        message:
+          'Table "w2": filter 2 ("between") needs a variable that holds a range, but "magType" holds text.',
+        widgetId: 'w2',
+      },
+      {
+        path: 'widgets.1.filters.2.field',
+        message: 'Table "w2": filter 3 has no column chosen.',
+        widgetId: 'w2',
+      },
+      {
+        path: 'widgets.1.filters.3.field',
+        message: 'Table "w2": filter 4 can only search every column with "contains".',
+        widgetId: 'w2',
+      },
+    ])
+  })
+
+  it('rejects filters on a widget that cannot filter', () => {
+    const doc = validDocument()
+    doc.widgets[2]!.filters = [{ variable: 'magType', field: 'mag', op: 'equals' }]
+    expect(errorsFor(doc)).toEqual([
+      {
+        path: 'widgets.2.filters',
+        message: 'Detail "w3": this kind of widget cannot have filters.',
+        widgetId: 'w3',
       },
     ])
   })
@@ -125,8 +188,8 @@ describe('validateDocument', () => {
     doc.widgets[1] = {
       ...doc.widgets[1]!,
       props: { dataset: 'missing', columns: [] },
-      reads: { filter: 'nope' },
     }
+    doc.widgets[2] = { ...doc.widgets[2]!, reads: { row: 'nope' } }
     doc.layout.push({ i: 'ghost', x: 0, y: 10, w: 1, h: 1 })
     expect(errorsFor(doc)).toEqual([
       {
@@ -135,9 +198,9 @@ describe('validateDocument', () => {
         widgetId: 'w2',
       },
       {
-        path: 'widgets.1.reads.filter',
-        message: 'Table "w2": the "Filter" input uses the variable "nope", which does not exist.',
-        widgetId: 'w2',
+        path: 'widgets.2.reads.row',
+        message: 'Detail "w3": the "Row" input uses the variable "nope", which does not exist.',
+        widgetId: 'w3',
       },
       {
         path: 'layout.3.i',

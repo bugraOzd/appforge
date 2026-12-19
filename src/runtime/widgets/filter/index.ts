@@ -19,4 +19,7 @@ export const filterWidget = defineWidget({
   // naming the variable after the filtered field makes them match by default.
   suggestVariableName: (slot, props) =>
     slot === 'value' && props.field !== '' ? props.field : undefined,
+  // A table or chart filtering on this value compares the same column.
+  suggestFilter: (slot, props) =>
+    slot === 'value' && props.field !== '' ? { field: props.field, op: 'equals' } : undefined,
 })

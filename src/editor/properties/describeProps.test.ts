@@ -32,7 +32,6 @@ describe('describeProps', () => {
     ).toEqual([
       { key: 'dataset', kind: 'dataset', label: 'Dataset', optional: false },
       { key: 'columns', kind: 'columns', label: 'Columns', optional: false },
-      { key: 'filterField', kind: 'column', label: 'Filter field', optional: true },
     ])
   })
 

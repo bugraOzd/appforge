@@ -38,7 +38,10 @@ describe('building the earthquake explorer from an empty canvas', () => {
     // Table: three columns, filtered by magType, writing the selected row.
     fireEvent.click(screen.getByRole('button', { name: 'Add Table' }))
     await check('place', 'mag', 'magType')
-    choose(within(properties()).getByRole('combobox', { name: 'Filter' }), 'magType')
+    // The Filter writes magType, so the new filter compares its column.
+    fireEvent.click(within(properties()).getByRole('button', { name: 'Add filter' }))
+    const tableFilter = within(properties()).getByRole('group', { name: 'Filter 1' })
+    expect(within(tableFilter).getByRole('combobox', { name: 'Column' })).toHaveValue('magType')
     createVariable('Selected row', 'selectedQuake')
 
     // Chart: count per day of time, filtered by magType.
@@ -46,7 +49,7 @@ describe('building the earthquake explorer from an empty canvas', () => {
     const groupBy = within(properties()).getByRole('group', { name: 'Group by' })
     choose(await within(groupBy).findByRole('combobox', { name: 'Column' }), 'time')
     choose(within(groupBy).getByRole('combobox', { name: 'Bucket' }), 'day')
-    choose(within(properties()).getByRole('combobox', { name: 'Filter' }), 'magType')
+    fireEvent.click(within(properties()).getByRole('button', { name: 'Add filter' }))
 
     // Detail: shows the selected quake.
     fireEvent.click(screen.getByRole('button', { name: 'Add Detail' }))

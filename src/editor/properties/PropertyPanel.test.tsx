@@ -45,18 +45,6 @@ describe('PropertyPanel', () => {
     expect(propsOf(store, 'table')?.columns).toEqual(['place', 'magType', 'time'])
   })
 
-  it('sets and clears an optional column', async () => {
-    const { store } = renderWithEditor(<PropertyPanel />)
-    select(store, 'table')
-    const filterField = await screen.findByRole('combobox', { name: 'Filter field' })
-
-    fireEvent.change(filterField, { target: { value: 'magType' } })
-    expect(propsOf(store, 'table')?.filterField).toBe('magType')
-
-    fireEvent.change(filterField, { target: { value: '' } })
-    expect(propsOf(store, 'table')).not.toHaveProperty('filterField')
-  })
-
   it('switches the chart measure to an average of a column and clears the bucket', async () => {
     const { store } = renderWithEditor(<PropertyPanel />)
     select(store, 'chart')

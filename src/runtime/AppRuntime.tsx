@@ -6,10 +6,13 @@ import type { DatasetLoader } from '../data/types.ts'
 import {
   validateDocument,
   type AppDocument,
+  type Row,
   type ValidationError,
   type VariableValue,
   type Widget,
+  type WidgetFilter,
 } from '../schema/index.ts'
+import { applyFilters } from './filter.ts'
 import { ProblemList } from './ProblemList.tsx'
 import { GRID_COLUMNS, GRID_GAP, ROW_HEIGHT, gridItemStyle, inReadingOrder } from './grid.ts'
 import { RuntimeContext, useRuntimeDispatch, useRuntimeSelector } from './hooks.ts'
@@ -88,6 +91,8 @@ function RuntimeView({ document, loader }: { document: AppDocument; loader: Data
 }
 
 const EMPTY_BINDINGS: Readonly<Record<string, string>> = {}
+const NO_FILTERS: readonly WidgetFilter[] = []
+const NO_ROWS: readonly Row[] = []
 
 function useBoundValues(bindings: Readonly<Record<string, string>>): Record<string, VariableValue> {
   return useRuntimeSelector(
@@ -102,6 +107,14 @@ function useBoundValues(bindings: Readonly<Record<string, string>>): Record<stri
   )
 }
 
+/** The current values of the filters' variables, in filter order. */
+function useFilterValues(filters: readonly WidgetFilter[]): VariableValue[] {
+  return useRuntimeSelector(
+    (state) => filters.map((filter) => state.variables[filter.variable] ?? null),
+    shallowEqual,
+  )
+}
+
 /** Connects one widget to the variable store and its dataset. */
 function WidgetHost({ widget, definition }: { widget: Widget; definition: RegisteredWidget }) {
   const dispatch = useRuntimeDispatch()
@@ -109,6 +122,8 @@ function WidgetHost({ widget, definition }: { widget: Widget; definition: Regist
   const writes = widget.writes ?? EMPTY_BINDINGS
   const inputs = useBoundValues(reads)
   const outputs = useBoundValues(writes)
+  const filters = definition.filterable === true ? (widget.filters ?? NO_FILTERS) : NO_FILTERS
+  const filterValues = useFilterValues(filters)
 
   const datasetId =
     typeof widget.props['dataset'] === 'string' ? widget.props['dataset'] : undefined
@@ -124,6 +139,16 @@ function WidgetHost({ widget, definition }: { widget: Widget; definition: Regist
     [dispatch, writes],
   )
 
+  const allRows = dataset?.status === 'ready' ? dataset.rows : NO_ROWS
+  const rows = useMemo(
+    () =>
+      applyFilters(
+        allRows,
+        filters.map((filter, index) => ({ ...filter, value: filterValues[index] ?? null })),
+      ),
+    [allRows, filters, filterValues],
+  )
+
   if (datasetId !== undefined) {
     if (dataset === undefined || dataset.status === 'loading') {
       return <Spinner aria-label={`Loading ${datasetId}`} size={24} />
@@ -137,12 +162,12 @@ function WidgetHost({ widget, definition }: { widget: Widget; definition: Regist
     }
   }
 
-  const rows = dataset?.status === 'ready' ? dataset.rows : []
   const { Component } = definition
   return (
     <Component
       props={widget.props}
       rows={rows}
+      unfilteredRowCount={allRows.length}
       inputs={inputs}
       outputs={outputs}
       reads={reads}

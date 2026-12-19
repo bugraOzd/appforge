@@ -3,13 +3,16 @@ import { useState } from 'react'
 import type { AppDocument } from '../../schema/index.ts'
 import { useEditorDispatch, useEditorSelector } from '../hooks.ts'
 import { variableDeleted } from '../store.ts'
+import { variableTypeLabels } from './typeLabels.ts'
 
-/** How many widgets read or write the variable. */
+/** How many widgets read, write or filter on the variable. */
 function usageCount(document: AppDocument, variableId: string): number {
   return document.widgets.filter((widget) =>
-    [...Object.values(widget.reads ?? {}), ...Object.values(widget.writes ?? {})].includes(
-      variableId,
-    ),
+    [
+      ...Object.values(widget.reads ?? {}),
+      ...Object.values(widget.writes ?? {}),
+      ...(widget.filters ?? []).map((filter) => filter.variable),
+    ].includes(variableId),
   ).length
 }
 
@@ -34,7 +37,7 @@ export function VariablesPanel() {
       <h2>Variables</h2>
       {document.variables.length === 0 ? (
         <p className="af-muted">
-          None yet. Create one from a widget's "Reads from" or "Writes to" settings.
+          None yet. Create one from a widget's "Writes to" or "Reads from" settings.
         </p>
       ) : (
         <ul>
@@ -43,7 +46,7 @@ export function VariablesPanel() {
             return (
               <li key={variable.id} className="af-variable">
                 <code>{variable.id}</code>
-                <Tag minimal>{variable.type === 'string' ? 'text' : 'row'}</Tag>
+                <Tag minimal>{variableTypeLabels[variable.type]}</Tag>
                 <span className="af-muted">
                   {uses === 0 ? 'unused' : `used by ${widgetsText(uses)}`}
                 </span>

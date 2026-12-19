@@ -15,7 +15,7 @@ describe('summarizeWidget', () => {
     expect(summary('table')).toEqual([
       'Dataset: earthquakes',
       'Columns: 3 columns',
-      'Reads magType',
+      'Filter: magType = magType',
       'Writes selectedQuake',
     ])
     expect(summary('filter')).toEqual(['Dataset: earthquakes', 'Field: magType', 'Writes magType'])
@@ -26,7 +26,7 @@ describe('summarizeWidget', () => {
       'Dataset: earthquakes',
       'Group by: time, day',
       'Measure: Count',
-      'Reads magType',
+      'Filter: magType = magType',
     ])
   })
 

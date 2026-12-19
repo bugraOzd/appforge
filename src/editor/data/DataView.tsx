@@ -19,7 +19,7 @@ import { useDatasetRows } from '../datasets/useDatasetStatus.ts'
 import { DownloadButtons } from '../DownloadButtons.tsx'
 import { useEditorSelector } from '../hooks.ts'
 import { ColumnSummary } from './ColumnSummary.tsx'
-import { searchRows } from './search.ts'
+import { searchRows } from '../../runtime/filter.ts'
 
 const count = (value: number) => value.toLocaleString('en-US')
 
@@ -120,6 +120,7 @@ function LoadedData({ name, rows }: { name: string; rows: readonly Row[] }) {
               <TableWidget
                 props={{ dataset: name, columns }}
                 rows={matching}
+                unfilteredRowCount={rows.length}
                 inputs={{}}
                 outputs={{ selectedRow: selected }}
                 reads={{}}

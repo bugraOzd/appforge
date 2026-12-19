@@ -166,20 +166,14 @@ async function record(page) {
   const groupBy = properties(page).getByRole('group', { name: 'Group by' })
   await select(page, groupBy.getByRole('combobox', { name: 'Column' }), 'time')
   await select(page, groupBy.getByRole('combobox', { name: 'Bucket' }), 'day')
-  await select(
-    page,
-    properties(page).getByRole('combobox', { name: 'Filter', exact: true }),
-    'magType',
-  )
+  // The Filter writes magType, so the new filter already compares its column.
+  await click(page, properties(page).getByRole('button', { name: 'Add filter' }))
 
   await caption(page, '3. A table, filtered by magType, writing the selected row')
   await dragWidget(page, 'Table', { column: 3, row: 5, w: 6, h: 6 })
   await check(page, 'time', 'place', 'mag', 'magType')
-  await select(
-    page,
-    properties(page).getByRole('combobox', { name: 'Filter', exact: true }),
-    'magType',
-  )
+  // The Filter writes magType, so the new filter already compares its column.
+  await click(page, properties(page).getByRole('button', { name: 'Add filter' }))
   await newVariable(page, 'Selected row', 'selectedQuake')
 
   await caption(page, '4. A detail panel showing the selected earthquake')

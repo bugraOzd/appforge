@@ -20,7 +20,7 @@ const typeNouns: Record<string, string> = {
 
 /** What a variable of this type holds, for messages: "text" or "a row". */
 export function variableNoun(type: VariableType): string {
-  return type === 'string' ? 'text' : 'a row'
+  return { string: 'text', list: 'a list of texts', range: 'a range', row: 'a row' }[type]
 }
 
 function quoteList(values: readonly unknown[]): string {

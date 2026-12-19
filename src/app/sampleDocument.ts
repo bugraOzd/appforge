@@ -5,7 +5,7 @@ import type { AppDocument } from '../schema/index.ts'
  * the chart; the row selected in the table drives the detail panel.
  */
 export const sampleDocument: AppDocument = {
-  version: 3,
+  version: 4,
   datasets: [{ id: 'earthquakes', source: { type: 'csv', url: '/data/earthquakes.csv' } }],
   variables: [
     { id: 'magType', type: 'string', default: null },
@@ -32,7 +32,7 @@ export const sampleDocument: AppDocument = {
         groupBy: { field: 'time', bucket: 'day' },
         measure: 'count',
       },
-      reads: { filter: 'magType' },
+      filters: [{ variable: 'magType', field: 'magType', op: 'equals' }],
     },
     {
       id: 'quakeDetail',
@@ -46,7 +46,7 @@ export const sampleDocument: AppDocument = {
       id: 'quakeTable',
       type: 'table',
       props: { dataset: 'earthquakes', columns: ['time', 'place', 'mag', 'depth', 'magType'] },
-      reads: { filter: 'magType' },
+      filters: [{ variable: 'magType', field: 'magType', op: 'equals' }],
       writes: { selectedRow: 'selectedQuake' },
     },
   ],

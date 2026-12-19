@@ -1,7 +1,12 @@
 import { useMemo, type ComponentType } from 'react'
 import type { z } from 'zod'
 import type { VariableType } from '../schema/index.ts'
-import type { HostedWidgetProps, RegisteredWidget, WidgetComponentProps } from './widgetTypes.ts'
+import type {
+  FilterSuggestion,
+  HostedWidgetProps,
+  RegisteredWidget,
+  WidgetComponentProps,
+} from './widgetTypes.ts'
 
 interface WidgetDefinition<S extends z.ZodType<Record<string, unknown>>> {
   label: string
@@ -11,7 +16,10 @@ interface WidgetDefinition<S extends z.ZodType<Record<string, unknown>>> {
   defaultSize: { w: number; h: number }
   reads: Readonly<Record<string, VariableType>>
   writes: Readonly<Record<string, VariableType>>
+  /** Data widgets: whether the widget reads a `filters` list. */
+  filterable?: boolean
   suggestVariableName?: (slot: string, props: NoInfer<z.output<S>>) => string | undefined
+  suggestFilter?: (slot: string, props: NoInfer<z.output<S>>) => FilterSuggestion | undefined
 }
 
 /**
@@ -35,11 +43,18 @@ export function defineWidget<S extends z.ZodType<Record<string, unknown>>>(
     defaultSize: definition.defaultSize,
     reads: definition.reads,
     writes: definition.writes,
+    ...(definition.filterable === true && { filterable: true }),
     Component,
     ...(definition.suggestVariableName && {
       suggestVariableName: (slot: string, raw: Readonly<Record<string, unknown>>) => {
         const parsed = propsSchema.safeParse(raw)
         return parsed.success ? definition.suggestVariableName?.(slot, parsed.data) : undefined
+      },
+    }),
+    ...(definition.suggestFilter && {
+      suggestFilter: (slot: string, raw: Readonly<Record<string, unknown>>) => {
+        const parsed = propsSchema.safeParse(raw)
+        return parsed.success ? definition.suggestFilter?.(slot, parsed.data) : undefined
       },
     }),
   }

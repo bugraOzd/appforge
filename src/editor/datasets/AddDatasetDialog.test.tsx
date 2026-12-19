@@ -230,7 +230,7 @@ describe('an uploaded dataset in the app', () => {
     const fileStore = createMemoryFileStore()
     const fileId = await fileStore.put('bank.csv', new TextEncoder().encode(bankCsv))
     const document: AppDocument = {
-      version: 3,
+      version: 4,
       datasets: [
         {
           id: 'bank',

@@ -33,8 +33,40 @@ function v2ToV3(doc: JsonObject): JsonObject {
   return { ...doc, version: 3 }
 }
 
+/**
+ * Version 3 to 4: a data widget's single `filter` read slot and its
+ * `filterField` prop become one `equals` entry in the widget's `filters`
+ * list, comparing the same column (`filterField`, or else the variable id).
+ * Widgets without a `filter` binding are left alone.
+ */
+function v3ToV4(doc: JsonObject): JsonObject {
+  const widgets = Array.isArray(doc['widgets'])
+    ? doc['widgets'].map((widget: unknown) => {
+        if (!isObject(widget) || !isObject(widget['reads'])) return widget
+        const { filter: variable, ...reads } = widget['reads']
+        if (typeof variable !== 'string') return widget
+        const props = isObject(widget['props']) ? widget['props'] : {}
+        const { filterField, ...otherProps } = props
+        const field = typeof filterField === 'string' && filterField !== '' ? filterField : variable
+        const migrated: JsonObject = {
+          ...widget,
+          props: otherProps,
+          reads,
+          filters: [{ variable, field, op: 'equals' }],
+        }
+        if (Object.keys(reads).length === 0) delete migrated['reads']
+        return migrated
+      })
+    : doc['widgets']
+  return { ...doc, version: 4, widgets }
+}
+
 /** One step per version: `steps[n]` upgrades a version n document to n + 1. */
-const steps: Record<number, (doc: JsonObject) => JsonObject> = { 1: v1ToV2, 2: v2ToV3 }
+const steps: Record<number, (doc: JsonObject) => JsonObject> = {
+  1: v1ToV2,
+  2: v2ToV3,
+  3: v3ToV4,
+}
 
 /**
  * Upgrades an older document to the current version, one version at a time,

@@ -17,6 +17,7 @@ The recording above is scripted, not a person using the app: `npm run record-dem
   - a canvas (react-grid-layout) where widgets appear as summary cards that can be moved, resized, selected and deleted, with the mouse or the keyboard;
   - a property panel generated from each widget's zod props schema, with dataset and column pickers;
   - connections: each widget's read and write slots can be bound to a variable of the matching type, and new variables can be created from there;
+  - filters on data widgets (Table, Chart): each compares a column with a variable (is, contains, is one of, is between), and all of them must match. A new filter takes its column from the widget that writes the variable;
   - a variables list showing where each variable is used;
   - a datasets list to add, rename and remove datasets, change where each one's rows come from and how its CSV is read, and see whether it loads (see [Data sources](#data-sources));
   - a list of validation problems above the canvas that links to the widget each one is about;
@@ -26,8 +27,8 @@ The recording above is scripted, not a person using the app: `npm run record-dem
   - autosave to the browser's `localStorage`. A reload restores the work. If the saved data cannot be read, the sample app opens with an explanation, and the unreadable data is kept under a separate key;
   - a Preview mode that renders the current document with the runtime;
   - a read-only Data mode to look through every row of a dataset (see [Data mode](#data-mode)).
-- **Four widgets**, registered in `src/runtime/registry.ts`: Filter, Table (sortable and virtualized, so only the rows in view are rendered), bar Chart (count or average per group, optionally bucketed by day) and Detail. A widget that is not configured yet says which setting it needs.
-- **Document** (`src/schema`): a versioned zod schema with `migrate` (which upgrades version 1 and 2 documents to the current version 3) and validation that reports every structural and reference error (dangling datasets, variables and layout entries, duplicate ids, unknown slots, slot and variable type mismatches) as a plain-language sentence naming the widget it is about.
+- **Four widgets**, registered in `src/runtime/registry.ts`: Filter, Table (sortable and virtualized, so only the rows in view are rendered), bar Chart (count, sum, average, minimum or maximum per group, optionally bucketed by day, ISO week or month) and Detail. A widget that is not configured yet says which setting it needs.
+- **Document** (`src/schema`): a versioned zod schema with `migrate` (which upgrades version 1 to 3 documents to the current version 4) and validation that reports every structural and reference error (dangling datasets, variables and layout entries, duplicate ids, unknown slots, slot and variable type mismatches, filters whose variable does not fit their operator) as a plain-language sentence naming the widget it is about.
 - **Data** (`src/data`): CSV files and JSON at a URL, CSV files uploaded or pasted into the browser (or converted from a PDF, see [Converting a PDF](#converting-a-pdf)), and GraphQL endpoints (through urql), all behind one loader interface. The runtime does not know which one a dataset uses. A local GraphQL server in `server/` (graphql-yoga) serves the same earthquake data; see [GraphQL source](#graphql-source-local-only).
 
 Work is saved only in the current browser; there are no accounts and no server-side storage. See [`SPEC.md`](SPEC.md) for the full scope and the phase plan.
@@ -72,13 +73,13 @@ flowchart LR
   loaders --> files[("IndexedDB<br/>uploaded files")]
 ```
 
-Widgets never read each other's state. They communicate only through variables in the runtime store: a widget's **write** slots set variables, and its **read** slots follow them. In the sample app:
+Widgets never read each other's state. They communicate only through variables in the runtime store: a widget's **write** slots set variables, and its **read** slots and **filters** follow them. Variables hold text, a list of texts, a range (`{ from, to }` of numbers or dates) or a row. In the sample app:
 
 ```mermaid
 flowchart LR
   filter["Filter<br/>(field: magType)"] -- "writes value" --> magType(["magType<br/>string"])
-  magType -- "read as filter" --> table["Table"]
-  magType -- "read as filter" --> chart["Chart<br/>(count per day)"]
+  magType -- "filters magType" --> table["Table"]
+  magType -- "filters magType" --> chart["Chart<br/>(count per day)"]
   table -- "writes selectedRow" --> selected(["selectedQuake<br/>row"])
   selected -- "read as row" --> detail["Detail"]
 ```
@@ -112,20 +113,17 @@ npm run dev
 
 ## How to add a widget
 
-A widget is one folder in `src/runtime/widgets/` and one line in `src/runtime/registry.ts`. Document validation, the editor's palette and its property panel all read the registry, so nothing in the editor changes. As an example, a widget that shows how many rows match the current filter:
+A widget is one folder in `src/runtime/widgets/` and one line in `src/runtime/registry.ts`. Document validation, the editor's palette and its property panel all read the registry, so nothing in the editor changes. As an example, a widget that shows how many rows pass its filters:
 
-1. Describe the widget's settings with a zod schema and register it with `defineWidget` (`src/runtime/widgets/count/index.ts`). `datasetProp()` and `filterFieldProp()` tell the property panel to show a dataset picker and a column picker. `reads` and `writes` declare the widget's slots and the variable type each one takes.
+1. Describe the widget's settings with a zod schema and register it with `defineWidget` (`src/runtime/widgets/count/index.ts`). `datasetProp()` tells the property panel to show a dataset picker (`columnProp()` would show a column picker). `reads` and `writes` declare the widget's slots and the variable type each one takes; `filterable: true` gives it a Filters list.
 
    ```ts
    import { z } from 'zod'
    import { defineWidget } from '../../defineWidget.tsx'
-   import { datasetProp, filterFieldProp } from '../../propHints.ts'
+   import { datasetProp } from '../../propHints.ts'
    import { CountWidget } from './CountWidget.tsx'
 
-   const propsSchema = z.object({
-     dataset: datasetProp(),
-     filterField: filterFieldProp(),
-   })
+   const propsSchema = z.object({ dataset: datasetProp() })
 
    export type CountProps = z.infer<typeof propsSchema>
 
@@ -135,21 +133,20 @@ A widget is one folder in `src/runtime/widgets/` and one line in `src/runtime/re
      defaultProps: (): CountProps => ({ dataset: '' }),
      defaultSize: { w: 3, h: 2 },
      component: CountWidget,
-     reads: { filter: 'string' },
+     reads: {},
      writes: {},
+     filterable: true,
    })
    ```
 
-2. Write the component (`CountWidget.tsx`). It receives validated, typed `props`, the dataset's `rows`, the values of its read slots (`inputs`) and a `write(slot, value)` function for its write slots.
+2. Write the component (`CountWidget.tsx`). It receives validated, typed `props`, the dataset's `rows` (already narrowed by its filters), the values of its read slots (`inputs`) and a `write(slot, value)` function for its write slots.
 
    ```tsx
    import type { WidgetComponentProps } from '../../widgetTypes.ts'
-   import { filterBySlot } from '../filterInput.ts'
    import type { CountProps } from './index.ts'
 
-   export function CountWidget({ props, rows, inputs, reads }: WidgetComponentProps<CountProps>) {
-     const count = filterBySlot(rows, inputs, reads, props.filterField).length
-     return <p>{count.toLocaleString('en-US')} rows</p>
+   export function CountWidget({ rows }: WidgetComponentProps<CountProps>) {
+     return <p>{rows.length.toLocaleString('en-US')} rows</p>
    }
    ```
 
@@ -162,7 +159,7 @@ A widget is one folder in `src/runtime/widgets/` and one line in `src/runtime/re
    }
    ```
 
-"Count" now appears in the palette, its property panel offers the dataset, the filter column and a Filter connection, and documents that use it are validated against its schema. Add tests next to the widget, as the existing ones do.
+"Count" now appears in the palette, its property panel offers the dataset and a Filters list, and documents that use it are validated against its schema. Add tests next to the widget, as the existing ones do.
 
 ## Accessibility
 

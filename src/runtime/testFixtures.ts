@@ -9,7 +9,7 @@ export const fixtureRows: Row[] = [
 
 export function fixtureDocument(): AppDocument {
   return {
-    version: 3,
+    version: 4,
     datasets: [{ id: 'earthquakes', source: { type: 'csv', url: '/data/earthquakes.csv' } }],
     variables: [
       { id: 'magType', type: 'string', default: null },
@@ -32,7 +32,7 @@ export function fixtureDocument(): AppDocument {
         id: 'table',
         type: 'table',
         props: { dataset: 'earthquakes', columns: ['place', 'mag', 'magType'] },
-        reads: { filter: 'magType' },
+        filters: [{ variable: 'magType', field: 'magType', op: 'equals' }],
         writes: { selectedRow: 'selectedQuake' },
       },
       {
@@ -43,7 +43,7 @@ export function fixtureDocument(): AppDocument {
           groupBy: { field: 'time', bucket: 'day' },
           measure: 'count',
         },
-        reads: { filter: 'magType' },
+        filters: [{ variable: 'magType', field: 'magType', op: 'equals' }],
       },
       {
         id: 'detail',

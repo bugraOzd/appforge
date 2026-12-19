@@ -1,5 +1,11 @@
 import type { z } from 'zod'
-import { appDocumentSchema, type AppDocument, type VariableType } from './document.ts'
+import {
+  ANY_COLUMN,
+  appDocumentSchema,
+  filterOpVariableType,
+  type AppDocument,
+  type VariableType,
+} from './document.ts'
 import { migrate } from './migrate.ts'
 import { humanize, plainIssue, variableNoun } from './plain.ts'
 import type { WidgetContract, WidgetContracts } from './widgetContract.ts'
@@ -167,6 +173,34 @@ export function validateDocument(input: unknown, contracts: WidgetContracts): Va
     }
     checkBindings('reads')
     checkBindings('writes')
+
+    const filters = widget.filters ?? []
+    if (filters.length > 0 && contract.filterable !== true) {
+      report(`${base}.filters`, 'this kind of widget cannot have filters')
+    } else {
+      filters.forEach((filter, filterIndex) => {
+        const path = `${base}.filters.${filterIndex}`
+        const which = `filter ${filterIndex + 1}`
+        const needed = filterOpVariableType[filter.op]
+        const variableType = variableTypes.get(filter.variable)
+        if (!variableType) {
+          report(
+            `${path}.variable`,
+            `${which} uses the variable "${filter.variable}", which does not exist`,
+          )
+        } else if (variableType !== needed) {
+          report(
+            `${path}.variable`,
+            `${which} ("${filter.op}") needs a variable that holds ${variableNoun(needed)}, but "${filter.variable}" holds ${variableNoun(variableType)}`,
+          )
+        }
+        if (filter.field === '') {
+          report(`${path}.field`, `${which} has no column chosen`)
+        } else if (filter.field === ANY_COLUMN && filter.op !== 'contains') {
+          report(`${path}.field`, `${which} can only search every column with "contains"`)
+        }
+      })
+    }
 
     if (!layoutIds.has(widget.id)) report(base, 'it has no place on the canvas')
   })

@@ -113,16 +113,39 @@ describe('AppRuntime', () => {
     expect(screen.getByRole('figure', { name: 'Count per day of time' })).toBeInTheDocument()
   })
 
-  it('uses filterField instead of the variable id when set', async () => {
+  it('filters on the column a filter names, whatever the variable is called', async () => {
     const doc = fixtureDocument()
     doc.variables[0] = { id: 'choice', type: 'string', default: 'mb' }
     doc.widgets[0]!.writes = { value: 'choice' }
-    doc.widgets[1]!.reads = { filter: 'choice' }
-    doc.widgets[1]!.props['filterField'] = 'magType'
-    doc.widgets[2]!.reads = { filter: 'choice' }
+    doc.widgets[1]!.filters = [{ variable: 'choice', field: 'magType', op: 'equals' }]
+    doc.widgets[2]!.filters = [{ variable: 'choice', field: 'magType', op: 'equals' }]
     const table = await renderRuntime(doc)
     expect(bodyRows(table)).toHaveLength(1)
     expect(screen.getByRole('combobox', { name: 'magType' })).toHaveValue('mb')
+  })
+
+  it('combines several filters, including list and range variables', async () => {
+    const doc = fixtureDocument()
+    doc.variables.push(
+      { id: 'types', type: 'list', default: ['ml', 'mww'] },
+      { id: 'strong', type: 'range', default: { from: 3, to: null } },
+    )
+    doc.widgets[1]!.filters = [
+      { variable: 'magType', field: 'magType', op: 'equals' },
+      { variable: 'types', field: 'magType', op: 'in' },
+      { variable: 'strong', field: 'mag', op: 'between' },
+    ]
+    const table = await renderRuntime(doc)
+    // ml or mww, magnitude 3 or more: Borrego Springs (3.36) and Ridgecrest (5.5).
+    expect(bodyRows(table).map((row) => row.cells[0]?.textContent)).toEqual([
+      'Borrego Springs, CA',
+      'Ridgecrest, CA',
+    ])
+
+    fireEvent.change(screen.getByRole('combobox', { name: 'magType' }), {
+      target: { value: 'ml' },
+    })
+    expect(bodyRows(table).map((row) => row.cells[0]?.textContent)).toEqual(['Borrego Springs, CA'])
   })
 
   it('asks for the missing setting when a widget is not configured yet', async () => {
@@ -166,7 +189,7 @@ describe('AppRuntime', () => {
 
   it('shows every validation error instead of rendering an invalid document', () => {
     const doc = fixtureDocument()
-    doc.widgets[1]!.reads = { filter: 'missing' }
+    doc.widgets[1]!.filters = [{ variable: 'missing', field: 'magType', op: 'equals' }]
     doc.layout.pop()
     render(<AppRuntime document={doc} loader={loader} />)
 
@@ -174,7 +197,7 @@ describe('AppRuntime', () => {
     expect(alert).not.toBeNull()
     const items = within(alert as HTMLElement).getAllByRole('listitem')
     expect(items.map((item) => item.textContent)).toEqual([
-      'Table "table": the "Filter" input uses the variable "missing", which does not exist. widgets.1.reads.filter',
+      'Table "table": filter 1 uses the variable "missing", which does not exist. widgets.1.filters.0.variable',
       'Detail "detail": it has no place on the canvas. widgets.3',
     ])
   })

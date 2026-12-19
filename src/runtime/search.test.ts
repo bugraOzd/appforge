@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import type { Row } from '../../schema/index.ts'
-import { searchRows } from './search.ts'
+import type { Row } from '../schema/index.ts'
+import { searchRows } from './filter.ts'
 
 const rows: Row[] = [
   { date: '2026-12-02', text: 'Grocery store', amount: -42.1 },

@@ -20,7 +20,7 @@ describe('Canvas and palette', () => {
     renderCanvas()
     const table = card('Table table')
     expect(within(table).getByText('Columns: 3 columns')).toBeInTheDocument()
-    expect(within(table).getByText('Reads magType')).toBeInTheDocument()
+    expect(within(table).getByText('Filter: magType = magType')).toBeInTheDocument()
     expect(screen.getAllByRole('group', { name: /^(Filter|Table|Chart|Detail) / })).toHaveLength(4)
   })
 

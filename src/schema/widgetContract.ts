@@ -14,6 +14,8 @@ export interface WidgetContract {
   reads: Readonly<Record<string, VariableType>>
   /** Output slots and the variable type each one produces. */
   writes: Readonly<Record<string, VariableType>>
+  /** Whether the widget reads a `filters` list (data widgets such as Table and Chart). */
+  filterable?: boolean
 }
 
 export type WidgetContracts = Readonly<Record<string, WidgetContract>>

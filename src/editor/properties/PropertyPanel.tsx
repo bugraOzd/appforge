@@ -9,10 +9,8 @@ import { widgetDeleted, widgetPropsChanged } from '../store.ts'
 import { describeProps } from './describeProps.ts'
 import { BindingsSection } from './BindingsSection.tsx'
 import { PropertyForm } from './PropertyForm.tsx'
-import { slotColumns } from './slotColumns.ts'
+import { FiltersSection } from './FiltersSection.tsx'
 import { useDatasetColumns } from './useDatasetColumns.ts'
-
-const NO_BINDINGS: Readonly<Record<string, string>> = {}
 
 /** Settings of the selected widget, generated from its registry schema. */
 export function PropertyPanel() {
@@ -56,7 +54,6 @@ function WidgetProperties({
     [datasetField, datasets, ownDataset],
   )
   const columns = useDatasetColumns(columnSource)
-  const reads = widget.reads ?? NO_BINDINGS
 
   return (
     <>
@@ -69,7 +66,6 @@ function WidgetProperties({
         value={widget.props}
         datasets={datasets}
         columns={columns}
-        reads={reads}
         onChange={(next) => {
           const parsed = definition.propsSchema.safeParse(next)
           if (parsed.success) {
@@ -79,11 +75,8 @@ function WidgetProperties({
           }
         }}
       />
-      <BindingsSection
-        widget={widget}
-        definition={definition}
-        slotColumns={slotColumns(fields, widget.props, reads, columns)}
-      />
+      {definition.filterable === true ? <FiltersSection widget={widget} columns={columns} /> : null}
+      <BindingsSection widget={widget} definition={definition} />
       <Button
         intent="danger"
         variant="outlined"

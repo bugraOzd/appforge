@@ -1,5 +1,5 @@
 import type { ComponentType } from 'react'
-import type { Row, VariableValue, WidgetContract } from '../schema/index.ts'
+import type { FilterOp, Row, VariableValue, WidgetContract } from '../schema/index.ts'
 
 /**
  * What a widget component receives. A widget never sees the store or other
@@ -8,8 +8,13 @@ import type { Row, VariableValue, WidgetContract } from '../schema/index.ts'
  */
 export interface WidgetComponentProps<P> {
   props: P
-  /** Rows of the widget's `props.dataset`, or empty if it has none. */
+  /**
+   * Rows of the widget's `props.dataset`, or empty if it has none. For a
+   * filterable widget, only the rows that pass its filters.
+   */
   rows: readonly Row[]
+  /** How many rows the dataset has before the widget's filters. */
+  unfilteredRowCount: number
   /** Values of the variables bound to the read slots. Unbound slots are absent. */
   inputs: Readonly<Record<string, VariableValue>>
   /** Current values of the variables bound to the write slots. */
@@ -37,4 +42,18 @@ export interface RegisteredWidget extends WidgetContract {
     slot: string,
     props: Readonly<Record<string, unknown>>,
   ) => string | undefined
+  /**
+   * Proposes the column and operator for a data widget's new filter on the
+   * variable this widget writes from `slot`: a Filter proposes its field with
+   * `equals`, a Search box any column with `contains`.
+   */
+  suggestFilter?: (
+    slot: string,
+    props: Readonly<Record<string, unknown>>,
+  ) => FilterSuggestion | undefined
+}
+
+export interface FilterSuggestion {
+  field: string
+  op: FilterOp
 }

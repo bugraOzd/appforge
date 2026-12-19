@@ -15,6 +15,10 @@ import {
   suggestVariableName,
   variableCreated,
   variableDeleted,
+  filterAdded,
+  filterChanged,
+  filterRemoved,
+  suggestFilter,
   variableNameProblem,
   layoutChanged,
   modeChanged,
@@ -25,7 +29,7 @@ import {
 } from './store.ts'
 
 const emptyFixture: AppDocument = {
-  version: 3,
+  version: 4,
   datasets: [{ id: 'earthquakes', source: { type: 'csv', url: '/data/earthquakes.csv' } }],
   variables: [],
   layout: [],
@@ -185,10 +189,42 @@ describe('editor store', () => {
     expect(document.variables.map((variable) => variable.id)).toEqual(['selectedQuake'])
     const byId = Object.fromEntries(document.widgets.map((widget) => [widget.id, widget]))
     expect(byId.filter).not.toHaveProperty('writes')
-    expect(byId.chart).not.toHaveProperty('reads')
-    expect(byId.table?.reads).toBeUndefined()
+    expect(byId.chart).not.toHaveProperty('filters')
+    expect(byId.table).not.toHaveProperty('filters')
     expect(byId.table?.writes).toEqual({ selectedRow: 'selectedQuake' })
     expectValid(document)
+  })
+
+  it('adds, changes and removes filters, dropping an empty list', () => {
+    const store = createEditorStore(fixtureDocument())
+    const filters = () => store.getState().document.widgets.find((w) => w.id === 'chart')?.filters
+    store.dispatch(
+      filterAdded({
+        widgetId: 'chart',
+        filter: { variable: 'magType', field: '*', op: 'contains' },
+      }),
+    )
+    expect(filters()).toHaveLength(2)
+    store.dispatch(
+      filterChanged({
+        widgetId: 'chart',
+        index: 1,
+        filter: { variable: 'magType', field: 'place', op: 'contains' },
+      }),
+    )
+    store.dispatch(
+      filterChanged({
+        widgetId: 'chart',
+        index: 5,
+        filter: { variable: 'x', field: 'y', op: 'in' },
+      }),
+    )
+    expect(filters()?.[1]).toEqual({ variable: 'magType', field: 'place', op: 'contains' })
+    store.dispatch(filterRemoved({ widgetId: 'chart', index: 0 }))
+    store.dispatch(filterRemoved({ widgetId: 'chart', index: 0 }))
+    expect(store.getState().document.widgets.find((w) => w.id === 'chart')).not.toHaveProperty(
+      'filters',
+    )
   })
 
   it('replaces the document and clears the selection', () => {
@@ -196,13 +232,33 @@ describe('editor store', () => {
     store.dispatch(widgetSelected('table'))
     store.dispatch(documentReplaced(emptyDocument(fixtureDocument().datasets)))
     expect(store.getState().document).toEqual({
-      version: 3,
+      version: 4,
       datasets: [{ id: 'earthquakes', source: { type: 'csv', url: '/data/earthquakes.csv' } }],
       variables: [],
       layout: [],
       widgets: [],
     })
     expect(store.getState().editor.selectedWidgetId).toBeNull()
+  })
+})
+
+describe('suggestFilter', () => {
+  it('asks the widget that writes the variable for the column and operator', () => {
+    expect(suggestFilter(fixtureDocument(), 'magType')).toEqual({
+      variable: 'magType',
+      field: 'magType',
+      op: 'equals',
+    })
+  })
+
+  it('falls back to the default operator of the variable type and no column', () => {
+    const document = fixtureDocument()
+    document.variables.push(
+      { id: 'kinds', type: 'list', default: null },
+      { id: 'span', type: 'range', default: null },
+    )
+    expect(suggestFilter(document, 'kinds')).toEqual({ variable: 'kinds', field: '', op: 'in' })
+    expect(suggestFilter(document, 'span')).toEqual({ variable: 'span', field: '', op: 'between' })
   })
 })
 

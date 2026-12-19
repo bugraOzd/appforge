@@ -10,9 +10,11 @@ import {
   type AppDocument,
   type Dataset,
   type DatasetSource,
+  type FilterOp,
   type LayoutItem,
   type VariableType,
   type Widget,
+  type WidgetFilter,
 } from '../schema/index.ts'
 import { registry } from '../runtime/registry.ts'
 import { datasetKeys, datasetUsers, renameDatasetRefs } from './datasets/datasetRefs.ts'
@@ -79,6 +81,36 @@ export function variableNameProblem(document: AppDocument, name: string): string
     return `A variable called "${trimmed}" already exists.`
   }
   return null
+}
+
+/** The operator a new filter on a variable of each filterable type starts with. */
+export const defaultFilterOp: Record<Exclude<VariableType, 'row'>, FilterOp> = {
+  string: 'equals',
+  list: 'in',
+  range: 'between',
+}
+
+/** Whether widgets can filter on a variable of this type (rows cannot). */
+export function isFilterableType(type: VariableType): type is Exclude<VariableType, 'row'> {
+  return type !== 'row'
+}
+
+/**
+ * A new filter on `variableId`. The widget that writes the variable proposes
+ * the column and operator (a Filter its field with `equals`, a Search box any
+ * column with `contains`); otherwise the column is left to choose.
+ */
+export function suggestFilter(document: AppDocument, variableId: string): WidgetFilter {
+  for (const widget of document.widgets) {
+    for (const [slot, written] of Object.entries(widget.writes ?? {})) {
+      if (written !== variableId) continue
+      const proposal = registry[widget.type]?.suggestFilter?.(slot, widget.props)
+      if (proposal) return { variable: variableId, ...proposal }
+    }
+  }
+  const type = document.variables.find((variable) => variable.id === variableId)?.type
+  const op = type !== undefined && isFilterableType(type) ? defaultFilterOp[type] : 'equals'
+  return { variable: variableId, field: '', op }
 }
 
 export type SlotKind = 'reads' | 'writes'
@@ -174,9 +206,31 @@ const documentSlice = createSlice({
     slotBound: (state, action: PayloadAction<SlotRef & { variableId: string | null }>) => {
       bindSlot(state, action.payload)
     },
+    filterAdded: (state, action: PayloadAction<{ widgetId: string; filter: WidgetFilter }>) => {
+      const widget = state.widgets.find((candidate) => candidate.id === action.payload.widgetId)
+      if (widget) widget.filters = [...(widget.filters ?? []), action.payload.filter]
+    },
+    filterChanged: (
+      state,
+      action: PayloadAction<{ widgetId: string; index: number; filter: WidgetFilter }>,
+    ) => {
+      const { widgetId, index, filter } = action.payload
+      const filters = state.widgets.find((candidate) => candidate.id === widgetId)?.filters
+      if (filters && index >= 0 && index < filters.length) filters[index] = filter
+    },
+    filterRemoved: (state, action: PayloadAction<{ widgetId: string; index: number }>) => {
+      const widget = state.widgets.find((candidate) => candidate.id === action.payload.widgetId)
+      if (!widget?.filters) return
+      widget.filters = widget.filters.filter((_, index) => index !== action.payload.index)
+      if (widget.filters.length === 0) delete widget.filters
+    },
     variableDeleted: (state, action: PayloadAction<string>) => {
       state.variables = state.variables.filter((variable) => variable.id !== action.payload)
       for (const widget of state.widgets) {
+        if (widget.filters) {
+          widget.filters = widget.filters.filter((filter) => filter.variable !== action.payload)
+          if (widget.filters.length === 0) delete widget.filters
+        }
         for (const kind of ['reads', 'writes'] as const) {
           const bindings = widget[kind]
           if (!bindings) continue
@@ -227,6 +281,9 @@ export const {
   widgetDeleted,
   variableCreated,
   slotBound,
+  filterAdded,
+  filterChanged,
+  filterRemoved,
   variableDeleted,
   documentReplaced,
   datasetSourceChanged,

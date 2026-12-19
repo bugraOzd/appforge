@@ -10,7 +10,6 @@ import {
 import type { WidgetComponentProps } from '../../widgetTypes.ts'
 import { ConfigureHint } from '../ConfigureHint.tsx'
 import { EmptyState } from '../EmptyState.tsx'
-import { filterBySlot } from '../filterInput.ts'
 import { formatMeasure } from './format.ts'
 import type { ChartProps } from './index.ts'
 
@@ -19,15 +18,12 @@ function describe(groupBy: GroupBy, measure: Measure): string {
   return `${describeMeasure(measure)} per ${per}`
 }
 
-export function ChartWidget({ props, rows, inputs, reads }: WidgetComponentProps<ChartProps>) {
-  const filtered = useMemo(
-    () => filterBySlot(rows, inputs, reads, props.filterField),
-    [rows, inputs, reads, props.filterField],
-  )
+export function ChartWidget({ props, rows, unfilteredRowCount }: WidgetComponentProps<ChartProps>) {
   const data = useMemo(
-    () => aggregate(filtered, props.groupBy, props.measure),
-    [filtered, props.groupBy, props.measure],
+    () => aggregate(rows, props.groupBy, props.measure),
+    [rows, props.groupBy, props.measure],
   )
+  const narrowed = rows.length < unfilteredRowCount
 
   if (props.groupBy.field === '') return <ConfigureHint title="Choose a column to group by" />
   if (measureParts(props.measure).field === '') {
@@ -42,9 +38,9 @@ export function ChartWidget({ props, rows, inputs, reads }: WidgetComponentProps
       {data.length === 0 ? (
         <EmptyState
           icon="search"
-          title={filtered.length < rows.length ? 'No data for this filter' : 'No data to show'}
+          title={narrowed ? 'No data for this filter' : 'No data to show'}
           description={
-            filtered.length < rows.length
+            narrowed
               ? 'No rows match the current filter.'
               : `No rows have a value in "${props.groupBy.field}".`
           }
