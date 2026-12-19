@@ -71,8 +71,44 @@
   outline-offset: -2px;
 }
 
-.af-table tbody tr.af-row-selected td {
+.af-table tbody tr.af-row-selected td,
+.af-table tbody tr.af-row-selected th {
   background: rgb(45 114 210 / 20%);
+}
+
+/* Group names are row headers; values are numbers, aligned for comparison. */
+.af-pivot th[scope='row'] {
+  font-weight: 400;
+  overflow: hidden;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.af-pivot td {
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.af-pivot tbody tr.af-row-odd th {
+  background: rgb(143 153 168 / 15%);
+}
+
+.af-pivot tfoot th,
+.af-pivot tfoot td {
+  border-top: 2px solid #dce0e5;
+  font-weight: 600;
+}
+
+.af-pivot-group {
+  background: none;
+  border: 0;
+  color: #215db0;
+  cursor: pointer;
+  font: inherit;
+  padding: 0;
+  text-align: left;
+  text-decoration: underline;
 }
 
 .af-chart {

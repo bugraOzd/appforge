@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { groupBySchema, measureSchema } from '../../aggregate.ts'
+import { groupBySchema, groupKeyFilter, measureSchema } from '../../aggregate.ts'
 import { defineWidget } from '../../defineWidget.tsx'
 import { datasetProp, propHints } from '../../propHints.ts'
 import { ChartWidget } from './ChartWidget.tsx'
@@ -33,13 +33,5 @@ export const chartWidget = defineWidget({
   reads: {},
   writes: { selected: 'string' },
   filterable: true,
-  // A group key equals the cell text when the chart is not bucketed. A day
-  // or month key (2026-11-05, 2026-11) starts the ISO dates it groups, so
-  // "contains" finds them; a week key (its Monday) has no such match.
-  suggestFilter: (slot, props) => {
-    if (slot !== 'selected' || props.groupBy.field === '') return undefined
-    const { field, bucket } = props.groupBy
-    if (bucket === undefined) return { field, op: 'equals' }
-    return bucket === 'week' ? undefined : { field, op: 'contains' }
-  },
+  suggestFilter: (slot, props) => (slot === 'selected' ? groupKeyFilter(props.groupBy) : undefined),
 })

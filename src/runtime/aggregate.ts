@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import type { Row } from '../schema/index.ts'
+import type { FilterSuggestion } from './widgetTypes.ts'
 import { cellToText, compareCells } from './filter.ts'
 import { columnProp, propHints } from './propHints.ts'
 
@@ -47,6 +48,18 @@ export function measureParts(measure: Measure): {
 export function describeMeasure(measure: Measure): string {
   const { kind, field } = measureParts(measure)
   return kind === 'count' ? 'Count' : `${columnMeasures[kind]} of ${field}`
+}
+
+/**
+ * The filter that matches the rows of a group key written by a chart or
+ * pivot. Without a bucket the key is the cell text. A day or month key
+ * (2026-11-05, 2026-11) starts the ISO dates it groups, so "contains" finds
+ * them; a week key (its Monday) has no such match, so none is proposed.
+ */
+export function groupKeyFilter(groupBy: GroupBy): FilterSuggestion | undefined {
+  if (groupBy.field === '') return undefined
+  if (groupBy.bucket === undefined) return { field: groupBy.field, op: 'equals' }
+  return groupBy.bucket === 'week' ? undefined : { field: groupBy.field, op: 'contains' }
 }
 
 export interface Group {

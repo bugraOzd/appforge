@@ -94,7 +94,7 @@ Rules:
 | Metric (phase 9) | `dataset`, `measure`, `label`, `format`, `decimals` | `filters` | none |
 | Search (phase 9) | optional `label` | none | `value` (string or null) |
 | Range (phase 9) | `dataset`, `field`, `kind` (`number` or `date`) | none | `value` (range or null) |
-| Pivot (phase 9) | `dataset`, `groupBy`, `measures` | `filters` | `selected` (string or null) |
+| Pivot (phase 9) | `dataset`, `groupBy`, `values` (columns), `summary` (`sum`, `avg`, `min` or `max`) | `filters` | `selected` (string or null) |
 
 From schema version 4 (phase 9), data widgets read a `filters` list instead of the single `filter` slot and `filterField`; the Chart gains `chartType` and a `selected` write slot. See phase 9.
 
@@ -238,7 +238,7 @@ Goal: make a spending dashboard (or a richer earthquake explorer) possible: tota
   - **Metric:** one number (a measure over the filtered rows) with a label and a format (`number`, `currency` with a currency code, `percent`) and a number of decimals.
   - **Search:** a text box that writes a `string` variable as the user types (debounced). Bound with `contains`, it matches case-insensitively.
   - **Range:** `kind` is `number` or `date`; two inputs for the start and the end, prefilled with the column's minimum and maximum as hints; writes a `range` variable.
-  - **Pivot:** groups rows by a column (with optional bucket) and shows one column per measure plus a total row; sortable; clicking a group writes its key to a `string` variable.
+  - **Pivot:** groups rows by a column (with optional bucket) and shows the row count and one summary (sum, average, minimum or maximum) of each chosen value column, plus a total row computed over all rows; sortable; clicking a group writes its key to a `string` variable.
 - **Chart:** gains `chartType`: `bar`, `line`, `area` or `pie`. An optional `selected` write slot receives the clicked group key; clicking it again writes `null`.
 - Test fixtures stay synthetic.
 - **Done when:** from a synthetic bank-style CSV, a dashboard with a total-spent Metric, a Search box, a month Range, a pie chart of sum per merchant, a Pivot and a Table can be built in the UI, and all widgets filter each other; version 3 documents open and behave as before; the earthquake sample still works.
