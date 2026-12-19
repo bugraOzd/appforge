@@ -263,16 +263,23 @@ describe('validateDocument', () => {
     { type: 'csv', url: '/a.csv', options: { delimiter: ';', decimal: ',', skipLines: 2 } },
     { type: 'csv', url: '/a.csv', options: { encoding: 'windows-1254', dateOrder: 'dmy' } },
     { type: 'csv', url: '/a.csv', options: { delimiter: '\t' } },
+    { type: 'file', fileId: 'f1', name: 'transactions.csv' },
+    { type: 'file', fileId: 'f1', name: 'Pasted data', options: { delimiter: '\t' } },
   ])('accepts the source %j', (source) => {
     const doc = { ...validDocument(), datasets: [{ id: 'earthquakes', source }] }
     expect(validateDocument(doc, contracts).ok).toBe(true)
   })
 
   it.each([
-    [{ type: 'ftp', url: 'x' }, 'source.type', '"source.type" must be one of "csv", "graphql".'],
+    [
+      { type: 'ftp', url: 'x' },
+      'source.type',
+      '"source.type" must be one of "csv", "file", "graphql".',
+    ],
     [{ type: 'graphql', url: 'x' }, 'source.query', '"source.query" is missing.'],
     [{ type: 'csv', url: '' }, 'source.url', '"source.url" must not be empty.'],
     [{ type: 'csv', url: 'x', query: 'q' }, 'source', 'unknown entry "query" in "source".'],
+    [{ type: 'file', name: 'a.csv' }, 'source.fileId', '"source.fileId" is missing.'],
     [
       { type: 'csv', url: 'x', options: { skipLines: -1 } },
       'source.options.skipLines',

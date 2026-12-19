@@ -87,7 +87,7 @@ describe('PropertyPanel', () => {
       ],
     }
     const loader = async (source: DatasetSource) =>
-      source.url === '/data/stations.csv'
+      source.type === 'csv' && source.url === '/data/stations.csv'
         ? [{ code: 'ABC', elevation: 12 }]
         : [{ time: 't', mag: 1 }]
     const { store } = renderWithEditor(<PropertyPanel />, { document, loader })

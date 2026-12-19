@@ -47,8 +47,22 @@ export const graphqlSourceSchema = z
   .object({ type: z.literal('graphql'), url: urlSchema, query: z.string().min(1) })
   .strict()
 
+/**
+ * A CSV file uploaded or pasted in the editor. Its bytes stay in the
+ * browser's file store; the document only names them, so exports never
+ * contain the file's rows.
+ */
+export const fileSourceSchema = z
+  .object({
+    type: z.literal('file'),
+    fileId: idSchema,
+    name: z.string().min(1, 'Must not be empty'),
+    options: parseOptionsSchema.optional(),
+  })
+  .strict()
+
 /** The source types, in the order the editor offers them. */
-export const sourceTypes = ['csv', 'graphql'] as const
+export const sourceTypes = ['csv', 'file', 'graphql'] as const
 
 /**
  * The `type` is checked on its own first, so an unknown type gets a message
@@ -57,7 +71,7 @@ export const sourceTypes = ['csv', 'graphql'] as const
 export const datasetSourceSchema = z
   .object({ type: z.enum(sourceTypes) })
   .loose()
-  .pipe(z.discriminatedUnion('type', [csvSourceSchema, graphqlSourceSchema]))
+  .pipe(z.discriminatedUnion('type', [csvSourceSchema, fileSourceSchema, graphqlSourceSchema]))
 
 export const datasetSchema = z.object({
   id: idSchema,

@@ -1,6 +1,6 @@
 import { fireEvent, screen, within } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
-import { fixtureRows } from '../../runtime/testFixtures.ts'
+import { fixtureDocument, fixtureRows } from '../../runtime/testFixtures.ts'
 import type { DatasetSource } from '../../schema/index.ts'
 import { Editor } from '../Editor.tsx'
 import { undo } from '../history.ts'
@@ -18,6 +18,15 @@ describe('DatasetsPanel', () => {
       'true',
     )
     expect(within(panel()).getByLabelText('File URL')).toHaveValue('/data/earthquakes.csv')
+    expect(await within(panel()).findByText('4 rows, 4 columns')).toBeInTheDocument()
+  })
+
+  it('names the file of an uploaded dataset instead of a URL', async () => {
+    const document = fixtureDocument()
+    document.datasets[0]!.source = { type: 'file', fileId: 'f1', name: 'bank.csv' }
+    renderWithEditor(<DatasetsPanel />, { document })
+    expect(within(panel()).getByText('bank.csv')).toBeInTheDocument()
+    expect(within(panel()).queryByRole('textbox')).not.toBeInTheDocument()
     expect(await within(panel()).findByText('4 rows, 4 columns')).toBeInTheDocument()
   })
 
@@ -86,7 +95,7 @@ describe('DatasetsPanel', () => {
 
   it('says how to start the local server when it cannot be reached', async () => {
     const loader = vi.fn(async (source: DatasetSource) => {
-      if (source.type === 'csv') return fixtureRows
+      if (source.type !== 'graphql') return fixtureRows
       throw new Error(`Could not reach ${source.url} (Failed to fetch).`)
     })
     renderWithEditor(<DatasetsPanel />, { loader })

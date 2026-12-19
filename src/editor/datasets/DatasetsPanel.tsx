@@ -63,7 +63,9 @@ function DatasetSourceEditor({ dataset }: { dataset: Dataset }) {
   const change = (next: DatasetSource) =>
     dispatch(datasetSourceChanged({ id: dataset.id, source: next }))
 
-  const url = useDraft(source.url, (value) => change({ ...source, url: value.trim() }))
+  const url = useDraft(source.type === 'file' ? '' : source.url, (value) => {
+    if (source.type !== 'file') change({ ...source, url: value.trim() })
+  })
   const query = useDraft(source.type === 'graphql' ? source.query : '', (value) => {
     if (source.type === 'graphql') change({ ...source, query: value })
   })
@@ -88,22 +90,28 @@ function DatasetSourceEditor({ dataset }: { dataset: Dataset }) {
           if (type !== source.type) change(defaultSource(type))
         }}
       />
-      <FormGroup
-        label={source.type === 'csv' ? 'File URL' : 'Endpoint URL'}
-        labelFor={`${id}-url`}
-        intent={url.empty ? Intent.DANGER : Intent.NONE}
-        helperText={url.empty ? 'Enter a URL.' : undefined}
-      >
-        <InputGroup
-          id={`${id}-url`}
-          size="small"
-          value={url.draft}
+      {source.type === 'file' ? (
+        <p className="af-dataset-file">
+          File: <strong>{source.name}</strong>
+        </p>
+      ) : (
+        <FormGroup
+          label={source.type === 'csv' ? 'File URL' : 'Endpoint URL'}
+          labelFor={`${id}-url`}
           intent={url.empty ? Intent.DANGER : Intent.NONE}
-          onValueChange={url.setDraft}
-          onBlur={url.apply}
-          onKeyDown={applyOnEnter}
-        />
-      </FormGroup>
+          helperText={url.empty ? 'Enter a URL.' : undefined}
+        >
+          <InputGroup
+            id={`${id}-url`}
+            size="small"
+            value={url.draft}
+            intent={url.empty ? Intent.DANGER : Intent.NONE}
+            onValueChange={url.setDraft}
+            onBlur={url.apply}
+            onKeyDown={applyOnEnter}
+          />
+        </FormGroup>
+      )}
       {source.type === 'graphql' ? (
         <FormGroup
           label="Query"
