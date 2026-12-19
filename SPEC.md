@@ -125,6 +125,7 @@ Check the current stable version and documentation of every library at install t
 | Tests | Vitest, React Testing Library | |
 | CI and hosting | GitHub Actions, GitHub Pages | Set the Vite `base` for Pages |
 | Phase 5 | graphql-yoga (server), urql (client) | See phase 5 for the Pages caveat |
+| Phase 8 | pdfjs-dist, fflate | PDF text extraction (loaded lazily); zip container for `.xlsx` export |
 
 Avoid adding dependencies beyond this table without a short written reason in the commit message.
 
@@ -210,6 +211,17 @@ Goal: build apps on any tabular data, not only the earthquake sample (for exampl
 - JSON rows: nested objects are flattened one level into dotted keys; deeper values and arrays become JSON text. A JSON URL must allow cross-origin requests (CORS); the README says so.
 - Test fixtures are synthetic. Never commit real bank or personal data.
 - **Done when:** a synthetic bank-style CSV (semicolons, decimal commas, preamble lines, day-first dates, a non-UTF-8 encoding) can be uploaded, previewed and used by all four widgets; pasted text and a JSON URL work the same way; older documents still open; exports contain no file rows.
+
+### Phase 8: PDF conversion and Data view
+Goal: turn a text-based PDF, such as a bank statement, into a table without the file leaving the browser, and let the user see every row of a dataset.
+- **Rule: PDFs are read on the device.** pdf.js runs in the browser with its worker served from the app's own origin; no PDF data is sent anywhere.
+- The Add dataset dialog gains a "From PDF" tab. Text positions are grouped into lines and columns; wrapped lines can be joined to the row above and repeated page headers are dropped. Options: page range, minimum column gap, join wrapped lines.
+- The extracted table becomes CSV and goes through the Phase 7 pipeline (detected options, preview, `file` source in IndexedDB). No schema change: the document still holds only a file reference.
+- The result can also be downloaded as CSV or Excel (`.xlsx`).
+- A read-only Data mode, next to Edit and Preview: pick a dataset, search across columns, sort, scroll every row (virtualized), see a summary per column (type, empty cells, distinct values, min and max), and download the current view as CSV or `.xlsx`.
+- Out of scope: scanned PDFs (OCR) and editing data.
+- Test fixtures are synthetic PDFs built in the tests. Never commit real statements.
+- **Done when:** a synthetic two-page bank-style PDF (preamble, decimal commas, day-first dates, wrapped descriptions, repeated header) converts to the right rows, downloads as CSV and `.xlsx`, and can be added as a dataset; Data mode shows, searches and sorts it; no network request carries PDF data.
 
 ## 10. Quality bar
 
