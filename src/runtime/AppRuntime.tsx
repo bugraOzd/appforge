@@ -11,7 +11,7 @@ import {
   type Widget,
 } from '../schema/index.ts'
 import { ProblemList } from './ProblemList.tsx'
-import { GRID_COLUMNS, GRID_GAP, ROW_HEIGHT, gridItemStyle } from './grid.ts'
+import { GRID_COLUMNS, GRID_GAP, ROW_HEIGHT, gridItemStyle, inReadingOrder } from './grid.ts'
 import { RuntimeContext, useRuntimeDispatch, useRuntimeSelector } from './hooks.ts'
 import { registry } from './registry.ts'
 import { createRuntimeStore, initializeVariables, loadDataset, setVariable } from './store.ts'
@@ -54,6 +54,7 @@ function RuntimeView({ document, loader }: { document: AppDocument; loader: Data
   }, [store, document.datasets])
 
   const layoutById = new Map(document.layout.map((item) => [item.i, item]))
+  // Reading order (top to bottom, left to right), so Tab follows the layout.
 
   return (
     <Provider store={store} context={RuntimeContext}>
@@ -65,13 +66,18 @@ function RuntimeView({ document, loader }: { document: AppDocument; loader: Data
           gap: `${GRID_GAP}px`,
         }}
       >
-        {document.widgets.map((widget) => {
+        {inReadingOrder(document.widgets, (widget) => layoutById.get(widget.id)).map((widget) => {
           const layout = layoutById.get(widget.id)
           const definition = registry[widget.type]
           // Validation guarantees both exist; the checks keep the types honest.
           if (!layout || !definition) return null
           return (
-            <Card key={widget.id} className="af-widget" style={gridItemStyle(layout)}>
+            <Card
+              key={widget.id}
+              className="af-widget"
+              data-widget-id={widget.id}
+              style={gridItemStyle(layout)}
+            >
               <WidgetHost widget={widget} definition={definition} />
             </Card>
           )

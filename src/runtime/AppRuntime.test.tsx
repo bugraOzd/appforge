@@ -98,6 +98,16 @@ describe('AppRuntime', () => {
     expect(bodyRows(table)[0]?.cells[1]).toHaveTextContent('5.5')
   })
 
+  it('renders widgets in reading order, so Tab follows the layout', async () => {
+    await renderRuntime()
+    // The fixture lists widgets as filter, table, chart, detail; the table is below the others.
+    expect(
+      [...document.querySelectorAll('.af-widget')].map((element) =>
+        element.getAttribute('data-widget-id'),
+      ),
+    ).toEqual(['filter', 'chart', 'detail', 'table'])
+  })
+
   it('renders the chart with a descriptive label', async () => {
     await renderRuntime()
     expect(screen.getByRole('figure', { name: 'Count per day of time' })).toBeInTheDocument()
