@@ -28,7 +28,7 @@ const contracts: WidgetContracts = {
 
 function validDocument(): AppDocument {
   return {
-    version: 2,
+    version: 3,
     datasets: [{ id: 'earthquakes', source: { type: 'csv', url: '/data/earthquakes.csv' } }],
     variables: [
       { id: 'magType', type: 'string', default: null },
@@ -78,10 +78,10 @@ describe('validateDocument', () => {
   })
 
   it('rejects an unsupported version', () => {
-    expect(errorsFor({ ...validDocument(), version: 3 })).toEqual([
+    expect(errorsFor({ ...validDocument(), version: 4 })).toEqual([
       {
         path: 'version',
-        message: 'Unsupported document version 3. This app supports versions 1 to 2.',
+        message: 'Unsupported document version 4. This app supports versions 1 to 3.',
       },
     ])
   })
@@ -260,10 +260,29 @@ describe('validateDocument', () => {
   })
 
   it.each([
+    { type: 'csv', url: '/a.csv', options: { delimiter: ';', decimal: ',', skipLines: 2 } },
+    { type: 'csv', url: '/a.csv', options: { encoding: 'windows-1254', dateOrder: 'dmy' } },
+    { type: 'csv', url: '/a.csv', options: { delimiter: '\t' } },
+  ])('accepts the source %j', (source) => {
+    const doc = { ...validDocument(), datasets: [{ id: 'earthquakes', source }] }
+    expect(validateDocument(doc, contracts).ok).toBe(true)
+  })
+
+  it.each([
     [{ type: 'ftp', url: 'x' }, 'source.type', '"source.type" must be one of "csv", "graphql".'],
     [{ type: 'graphql', url: 'x' }, 'source.query', '"source.query" is missing.'],
     [{ type: 'csv', url: '' }, 'source.url', '"source.url" must not be empty.'],
     [{ type: 'csv', url: 'x', query: 'q' }, 'source', 'unknown entry "query" in "source".'],
+    [
+      { type: 'csv', url: 'x', options: { skipLines: -1 } },
+      'source.options.skipLines',
+      '"source.options.skipLines" must be at least 0.',
+    ],
+    [
+      { type: 'csv', url: 'x', options: { colour: 'red' } },
+      'source.options',
+      'unknown entry "colour" in "source.options".',
+    ],
   ])('explains a bad source %j', (source, path, message) => {
     const doc = { ...validDocument(), datasets: [{ id: 'earthquakes', source }] }
     expect(errorsFor(doc)).toEqual([

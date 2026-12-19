@@ -81,7 +81,7 @@ describe('autosave storage', () => {
     [
       'an invalid document',
       JSON.stringify({ savedAt: 'x', document: { ...fixtureDocument(), version: 99 } }),
-      'Unsupported document version 99. This app supports versions 1 to 2.',
+      'Unsupported document version 99. This app supports versions 1 to 3.',
     ],
   ])('falls back and keeps a copy when the saved data is %s', (_case, raw, reason) => {
     const storage = new MemoryStorage()

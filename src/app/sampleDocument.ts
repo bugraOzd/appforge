@@ -5,7 +5,7 @@ import type { AppDocument } from '../schema/index.ts'
  * the chart; the row selected in the table drives the detail panel.
  */
 export const sampleDocument: AppDocument = {
-  version: 2,
+  version: 3,
   datasets: [{ id: 'earthquakes', source: { type: 'csv', url: '/data/earthquakes.csv' } }],
   variables: [
     { id: 'magType', type: 'string', default: null },

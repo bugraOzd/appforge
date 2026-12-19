@@ -1,34 +1,46 @@
 import Papa from 'papaparse'
 import { z } from 'zod'
-import type { CellValue, Row } from '../schema/index.ts'
-
-const NUMBER_PATTERN = /^-?(\d+\.?\d*|\.\d+)(e[+-]?\d+)?$/i
-
-/**
- * Converts one raw CSV cell. Numeric cells become numbers so sorting and
- * averages work, and empty cells become null. Papa Parse's own
- * `dynamicTyping` is not used because it also turns ISO timestamps into
- * `Date` objects, which are not plain JSON values.
- */
-export function toCellValue(raw: string): CellValue {
-  if (raw === '') return null
-  return NUMBER_PATTERN.test(raw) ? Number(raw) : raw
-}
+import type { ParseOptions, Row } from '../schema/index.ts'
+import { toCellValue } from './cells.ts'
 
 const rawRowsSchema = z.array(z.record(z.string(), z.string()))
 
+/** Drops the first `count` lines, such as a title or account details above the header. */
+export function skipLines(text: string, count: number): string {
+  let start = 0
+  for (let line = 0; line < count; line += 1) {
+    const end = text.slice(start).search(/\r\n|\n|\r/)
+    if (end === -1) return ''
+    start += end + (text.startsWith('\r\n', start + end) ? 2 : 1)
+  }
+  return text.slice(start)
+}
+
 /**
- * Parses CSV text with a header row into typed rows. Kept free of browser
- * and Vite APIs so the local GraphQL server can use it too.
+ * Parses CSV text with a header row into typed rows, read with the given
+ * options (see `parseOptionsSchema`). Without options it reads a plain
+ * comma-separated file. Kept free of browser and Vite APIs so the local
+ * GraphQL server and scripts can use it too.
  */
-export function parseCsv(text: string): Row[] {
-  const result = Papa.parse<unknown>(text, { header: true, skipEmptyLines: true })
-  const firstError = result.errors[0]
+export function parseCsv(text: string, options: ParseOptions = {}): Row[] {
+  const body = skipLines(text.replace(/^\uFEFF/, ''), options.skipLines ?? 0)
+  const result = Papa.parse<unknown>(body, {
+    header: true,
+    skipEmptyLines: 'greedy',
+    // An empty delimiter asks Papa Parse to detect it.
+    delimiter: options.delimiter ?? '',
+    transformHeader: (header) => header.trim(),
+  })
+  // A file with a single column has no delimiter to detect; that is not an error.
+  const firstError = result.errors.find((error) => error.type !== 'Delimiter')
   if (firstError) {
     const where = firstError.row === undefined ? '' : ` (data row ${firstError.row + 1})`
     throw new Error(`Could not parse CSV${where}: ${firstError.message}`)
   }
+  const cellOptions = { decimal: options.decimal, dateOrder: options.dateOrder }
   return rawRowsSchema
     .parse(result.data)
-    .map((raw) => Object.fromEntries(Object.entries(raw).map(([k, v]) => [k, toCellValue(v)])))
+    .map((raw) =>
+      Object.fromEntries(Object.entries(raw).map(([k, v]) => [k, toCellValue(v, cellOptions)])),
+    )
 }

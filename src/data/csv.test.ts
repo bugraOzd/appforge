@@ -23,6 +23,20 @@ describe('createCsvLoader', () => {
     expect(rows).toHaveLength(2)
   })
 
+  it('decodes and parses with the source options', async () => {
+    const bytes = Uint8Array.from([0x61, 0x3b, 0x62, 0x0a, 0xde, 0x3b, 0x31, 0x2c, 0x35, 0x0a])
+    const fetchFn = vi.fn(async () => new Response(bytes))
+    const rows = await createCsvLoader(
+      fetchFn,
+      '/',
+    )({
+      type: 'csv',
+      url: '/data/q.csv',
+      options: { delimiter: ';', decimal: ',', encoding: 'windows-1254' },
+    })
+    expect(rows).toEqual([{ a: 'Ş', b: 1.5 }])
+  })
+
   it('throws on an HTTP error', async () => {
     const fetchFn = vi.fn(async () => new Response('missing', { status: 404 }))
     await expect(createCsvLoader(fetchFn, '/')(csv('/data/q.csv'))).rejects.toThrow(

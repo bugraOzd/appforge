@@ -24,8 +24,17 @@ function v1ToV2(doc: JsonObject): JsonObject {
   return { ...doc, version: 2, datasets }
 }
 
+/**
+ * Version 2 to 3: new source types (`file`, `json`) and CSV parse options.
+ * Every version 2 document is a valid version 3 document; the version still
+ * changes so older builds refuse version 3 files with a clear message.
+ */
+function v2ToV3(doc: JsonObject): JsonObject {
+  return { ...doc, version: 3 }
+}
+
 /** One step per version: `steps[n]` upgrades a version n document to n + 1. */
-const steps: Record<number, (doc: JsonObject) => JsonObject> = { 1: v1ToV2 }
+const steps: Record<number, (doc: JsonObject) => JsonObject> = { 1: v1ToV2, 2: v2ToV3 }
 
 /**
  * Upgrades an older document to the current version, one version at a time,

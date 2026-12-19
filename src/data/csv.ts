@@ -1,4 +1,5 @@
 import { parseCsv } from './parseCsv.ts'
+import { decode } from './text.ts'
 import type { SourceLoader } from './types.ts'
 
 /**
@@ -33,6 +34,7 @@ export function createCsvLoader(
     if (!response.ok) {
       throw new Error(`Could not load ${url}: HTTP ${response.status}`)
     }
-    return parseCsv(await response.text())
+    const options = source.options ?? {}
+    return parseCsv(decode(await response.arrayBuffer(), options.encoding), options)
   }
 }

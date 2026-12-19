@@ -9,7 +9,7 @@ export const fixtureRows: Row[] = [
 
 export function fixtureDocument(): AppDocument {
   return {
-    version: 2,
+    version: 3,
     datasets: [{ id: 'earthquakes', source: { type: 'csv', url: '/data/earthquakes.csv' } }],
     variables: [
       { id: 'magType', type: 'string', default: null },

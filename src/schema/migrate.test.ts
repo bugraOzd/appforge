@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest'
 import { migrate } from './migrate.ts'
 
 describe('migrate', () => {
-  it('passes a current (version 2) document through unchanged', () => {
-    const doc = { version: 2, datasets: [] }
+  it('passes a current (version 3) document through unchanged', () => {
+    const doc = { version: 3, datasets: [] }
     expect(migrate(doc)).toEqual({ ok: true, document: doc })
   })
 
@@ -16,7 +16,7 @@ describe('migrate', () => {
     expect(migrate(doc)).toEqual({
       ok: true,
       document: {
-        version: 2,
+        version: 3,
         datasets: [{ id: 'quakes', source: { type: 'csv', url: '/data/earthquakes.csv' } }],
         widgets: [],
       },
@@ -28,15 +28,26 @@ describe('migrate', () => {
     const doc = { version: 1, datasets: [{ id: 'a' }, 'odd'] }
     expect(migrate(doc)).toEqual({
       ok: true,
-      document: { version: 2, datasets: [{ id: 'a' }, 'odd'] },
+      document: { version: 3, datasets: [{ id: 'a' }, 'odd'] },
     })
-    expect(migrate({ version: 1 })).toEqual({ ok: true, document: { version: 2 } })
+    expect(migrate({ version: 1 })).toEqual({ ok: true, document: { version: 3 } })
+  })
+
+  it('upgrades a version 2 document with every source kept as it was', () => {
+    const datasets = [
+      { id: 'a', source: { type: 'csv', url: '/a.csv' } },
+      { id: 'b', source: { type: 'graphql', url: '/graphql', query: '{ rows { x } }' } },
+    ]
+    expect(migrate({ version: 2, datasets })).toEqual({
+      ok: true,
+      document: { version: 3, datasets },
+    })
   })
 
   it.each([7, 0, '1'])('rejects the unknown version %j with a clear message', (version) => {
     expect(migrate({ version })).toEqual({
       ok: false,
-      message: `Unsupported document version ${JSON.stringify(version)}. This app supports versions 1 to 2.`,
+      message: `Unsupported document version ${JSON.stringify(version)}. This app supports versions 1 to 3.`,
     })
   })
 
