@@ -292,3 +292,77 @@
 .af-preview:focus {
   outline: none;
 }
+
+.af-add-dataset-button {
+  margin-top: 8px;
+}
+
+.af-add-dataset.bp6-dialog {
+  width: min(820px, calc(100vw - 32px));
+}
+
+.af-add-dataset .bp6-tab-panel {
+  margin-top: 12px;
+}
+
+.af-add-dataset-notice {
+  margin-bottom: 12px;
+}
+
+.af-drop-zone {
+  border: 2px dashed #c5cbd3;
+  border-radius: 4px;
+  padding: 12px;
+}
+
+.af-drop-zone-over {
+  border-color: #2d72d2;
+  background: #f0f6ff;
+}
+
+.af-drop-zone .bp6-form-group {
+  margin: 0;
+}
+
+.af-url-input {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+.af-url-input .bp6-form-group {
+  align-self: stretch;
+}
+
+.af-parse-options {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 0 12px;
+  margin-top: 12px;
+}
+
+.af-data-preview {
+  margin: 12px 0;
+}
+
+.af-data-preview p {
+  margin: 0 0 6px;
+  font-size: 0.8125rem;
+  color: #5f6b7c;
+}
+
+.af-data-preview-scroll {
+  overflow: auto;
+  max-height: 220px;
+}
+
+.af-data-preview td,
+.af-data-preview th {
+  white-space: nowrap;
+  font-size: 0.75rem;
+}
+
+.af-data-preview .af-num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}

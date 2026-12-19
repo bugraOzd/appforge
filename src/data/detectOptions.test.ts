@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { detectOptions } from './detectOptions.ts'
+import { detectCsvOptions, detectOptions } from './detectOptions.ts'
 
 describe('detectOptions', () => {
   it('reads a plain comma file as the default', () => {
@@ -50,5 +50,22 @@ describe('detectOptions', () => {
 
   it('guesses nothing for a single column', () => {
     expect(detectOptions('name\nAda\nGrace\n')).toEqual({})
+  })
+})
+
+describe('detectCsvOptions', () => {
+  it('adds the encoding when the bytes are not UTF-8', () => {
+    // "Ad;Tutar\nŞ;1,5\n" in Windows-1254.
+    const bytes = Uint8Array.from('Ad;Tutar\n\xde;1,5\n', (c) => c.charCodeAt(0))
+    expect(detectCsvOptions(bytes, 'windows-1254')).toEqual({
+      delimiter: ';',
+      decimal: ',',
+      encoding: 'windows-1254',
+    })
+  })
+
+  it('leaves the encoding out for UTF-8', () => {
+    const bytes = new TextEncoder().encode('Ad;Tutar\nŞ;1,5\n')
+    expect(detectCsvOptions(bytes, 'windows-1254')).toEqual({ delimiter: ';', decimal: ',' })
   })
 })

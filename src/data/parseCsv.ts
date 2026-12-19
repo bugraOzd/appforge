@@ -2,6 +2,7 @@ import Papa from 'papaparse'
 import { z } from 'zod'
 import type { ParseOptions, Row } from '../schema/index.ts'
 import { toCellValue } from './cells.ts'
+import { decode } from './text.ts'
 
 const rawRowsSchema = z.array(z.record(z.string(), z.string()))
 
@@ -43,4 +44,9 @@ export function parseCsv(text: string, options: ParseOptions = {}): Row[] {
     .map((raw) =>
       Object.fromEntries(Object.entries(raw).map(([k, v]) => [k, toCellValue(v, cellOptions)])),
     )
+}
+
+/** Decodes a CSV file's bytes with the options' encoding, then parses it. */
+export function parseCsvBytes(bytes: ArrayBuffer | Uint8Array, options: ParseOptions = {}): Row[] {
+  return parseCsv(decode(bytes, options.encoding), options)
 }

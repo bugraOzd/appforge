@@ -11,6 +11,7 @@ import { useId, useState, type KeyboardEvent } from 'react'
 import type { Dataset, DatasetSource } from '../../schema/index.ts'
 import { useEditorDispatch, useEditorSelector } from '../hooks.ts'
 import { datasetSourceChanged } from '../store.ts'
+import { AddDatasetDialog } from './AddDatasetDialog.tsx'
 import { LOCAL_GRAPHQL_URL, defaultSource } from './sourceDefaults.ts'
 import { useDatasetStatus } from './useDatasetStatus.ts'
 
@@ -22,12 +23,22 @@ const sourceTypes = [
 /** Where each dataset's rows come from, with a way to switch between CSV and GraphQL. */
 export function DatasetsPanel() {
   const datasets = useEditorSelector((state) => state.document.datasets)
+  const [adding, setAdding] = useState(false)
   return (
     <section className="af-panel af-datasets" aria-label="Datasets">
       <h2>Datasets</h2>
       {datasets.map((dataset) => (
         <DatasetSourceEditor key={dataset.id} dataset={dataset} />
       ))}
+      <Button
+        className="af-add-dataset-button"
+        icon="add"
+        size="small"
+        variant="minimal"
+        text="Add dataset"
+        onClick={() => setAdding(true)}
+      />
+      <AddDatasetDialog isOpen={adding} onClose={() => setAdding(false)} />
     </section>
   )
 }

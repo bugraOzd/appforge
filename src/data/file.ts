@@ -1,7 +1,6 @@
 import type { DatasetSource } from '../schema/index.ts'
 import type { FileStore } from './fileStore.ts'
-import { parseCsv } from './parseCsv.ts'
-import { decode } from './text.ts'
+import { parseCsvBytes } from './parseCsv.ts'
 import type { SourceLoader } from './types.ts'
 
 /** A `file` source whose file is not in this browser, e.g. a document exported from another one. */
@@ -17,8 +16,7 @@ export function createFileLoader(store: FileStore): SourceLoader<'file'> {
   return async (source) => {
     const file = await store.get(source.fileId)
     if (file === null) throw new MissingFileError(source.name)
-    const options = source.options ?? {}
-    return parseCsv(decode(file.bytes, options.encoding), options)
+    return parseCsvBytes(file.bytes, source.options)
   }
 }
 

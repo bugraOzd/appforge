@@ -26,7 +26,11 @@ function start() {
   if (loaded.autosave === 'on' && loaded.notice === null) {
     void pruneFiles(fileStore, referencedFileIds(loaded.document.datasets))
   }
-  const services: EditorServices = { loader, storage: loaded.autosave === 'on' ? storage : null }
+  const services: EditorServices = {
+    loader,
+    fileStore,
+    storage: loaded.autosave === 'on' ? storage : null,
+  }
   const store = createEditorStore(loaded.document, { autosave: loaded.autosave })
   return { services, store, notice: loaded.notice }
 }

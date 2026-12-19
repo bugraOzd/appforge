@@ -1,4 +1,5 @@
 import { createContext, useContext } from 'react'
+import type { FileStore } from '../data/fileStore.ts'
 import type { DatasetLoader } from '../data/types.ts'
 import type { StorageLike } from './persistence.ts'
 
@@ -6,6 +7,8 @@ import type { StorageLike } from './persistence.ts'
 export interface EditorServices {
   /** Shared with preview, so a dataset is fetched once. */
   loader: DatasetLoader
+  /** Where uploaded and pasted files are kept; the loader reads `file` sources from it. */
+  fileStore: FileStore
   /** Where autosave writes, or null for no autosave (storage unavailable, or tests). */
   storage: StorageLike | null
 }

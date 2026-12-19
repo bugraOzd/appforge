@@ -1,6 +1,7 @@
 import Papa from 'papaparse'
 import type { ParseOptions } from '../schema/index.ts'
 import { DATE_PATTERN, parseNumber } from './cells.ts'
+import { decode, detectEncoding, type Encoding } from './text.ts'
 
 const DELIMITERS = [',', ';', '\t', '|'] as const
 /** How many lines the guesses look at. */
@@ -11,13 +12,14 @@ const MAX_SKIP = 20
 /** Every field in the result, `undefined` meaning "leave the default". */
 type Guess = Omit<ParseOptions, 'encoding'>
 
+/** The most common value; on a tie, the one seen first. */
 function mostCommon(values: readonly number[]): number {
   const counts = new Map<number, number>()
   for (const value of values) counts.set(value, (counts.get(value) ?? 0) + 1)
   let best = 0
   let bestCount = 0
   for (const [value, count] of counts) {
-    if (count > bestCount || (count === bestCount && value > best)) {
+    if (count > bestCount) {
       best = value
       bestCount = count
     }
@@ -27,7 +29,7 @@ function mostCommon(values: readonly number[]): number {
 
 /**
  * Finds the delimiter and the header line. For each candidate the sample is
- * split into rows (quotes respected) and the usual field count found; the
+ * split into rows (quotes respected) and the usual field count above one found; the
  * candidate whose rows most often share a field count above one wins, and
  * the header is the first row with that count.
  */
@@ -36,7 +38,8 @@ function detectLayout(text: string): { delimiter?: (typeof DELIMITERS)[number]; 
   for (const delimiter of DELIMITERS) {
     const rows = Papa.parse<string[]>(text, { delimiter, preview: SAMPLE_LINES }).data
     const counts = rows.map((row) => row.length)
-    const fields = mostCommon(counts)
+    // Rows of one field (titles, blank lines) cannot be rows of a table with columns.
+    const fields = mostCommon(counts.filter((count) => count > 1))
     if (fields < 2) continue
     const score = counts.filter((count) => count === fields).length
     const header = counts.indexOf(fields)
@@ -105,4 +108,18 @@ export function detectOptions(text: string): Guess {
   const dateOrder = detectDateOrder(cells)
   if (dateOrder !== undefined) guess.dateOrder = dateOrder
   return guess
+}
+
+/**
+ * Guesses every parse option of a CSV file from its bytes: the encoding
+ * (UTF-8, or `fallbackEncoding` when the bytes are not UTF-8), then the
+ * rest from the decoded text.
+ */
+export function detectCsvOptions(
+  bytes: ArrayBuffer | Uint8Array,
+  fallbackEncoding: Encoding,
+): ParseOptions {
+  const encoding = detectEncoding(bytes, fallbackEncoding)
+  const guess = detectOptions(decode(bytes, encoding))
+  return encoding === 'utf-8' ? guess : { ...guess, encoding }
 }
