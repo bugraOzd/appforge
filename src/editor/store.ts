@@ -14,8 +14,8 @@ import {
   type VariableType,
   type Widget,
 } from '../schema/index.ts'
-import { propHints } from '../runtime/propHints.ts'
 import { registry } from '../runtime/registry.ts'
+import { datasetKeys, datasetUsers, renameDatasetRefs } from './datasets/datasetRefs.ts'
 import {
   initialHistory,
   recordChange,
@@ -107,10 +107,10 @@ function withDefaultDataset(
   props: Record<string, unknown>,
   datasetId: string | undefined,
 ): Record<string, unknown> {
-  if (datasetId === undefined || !(schema instanceof z.ZodObject)) return props
+  if (datasetId === undefined) return props
   const filled = { ...props }
-  for (const [key, field] of Object.entries(schema.shape as Record<string, z.ZodType>)) {
-    if (propHints.get(field)?.control === 'dataset' && filled[key] === '') filled[key] = datasetId
+  for (const key of datasetKeys(schema)) {
+    if (filled[key] === '') filled[key] = datasetId
   }
   return filled
 }
@@ -191,6 +191,24 @@ const documentSlice = createSlice({
       const dataset = state.datasets.find((candidate) => candidate.id === action.payload.id)
       if (dataset) dataset.source = action.payload.source
     },
+    datasetAdded: (state, action: PayloadAction<Dataset>) => {
+      const { id } = action.payload
+      if (id.trim() === '' || state.datasets.some((dataset) => dataset.id === id)) return
+      state.datasets.push(action.payload)
+    },
+    /** Renames a dataset; the widgets that read it follow the new id. */
+    datasetRenamed: (state, action: PayloadAction<{ from: string; to: string }>) => {
+      const { from, to } = action.payload
+      const dataset = state.datasets.find((candidate) => candidate.id === from)
+      if (!dataset || to.trim() === '' || state.datasets.some((other) => other.id === to)) return
+      dataset.id = to
+      renameDatasetRefs(state, from, to)
+    },
+    /** Removes a dataset, unless a widget still reads it (the panel says which). */
+    datasetRemoved: (state, action: PayloadAction<string>) => {
+      if (datasetUsers(state, action.payload).length > 0) return
+      state.datasets = state.datasets.filter((dataset) => dataset.id !== action.payload)
+    },
     documentReplaced: (_state, action: PayloadAction<AppDocument>) => ({
       ...action.payload,
       layout: compactLayout(action.payload.layout),
@@ -212,6 +230,9 @@ export const {
   variableDeleted,
   documentReplaced,
   datasetSourceChanged,
+  datasetAdded,
+  datasetRenamed,
+  datasetRemoved,
 } = documentSlice.actions
 
 export type EditorMode = 'edit' | 'preview'

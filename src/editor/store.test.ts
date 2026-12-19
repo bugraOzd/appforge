@@ -1,10 +1,14 @@
 import { describe, expect, it } from 'vitest'
 import { fixtureDocument } from '../runtime/testFixtures.ts'
+import { undo } from './history.ts'
 import { registry } from '../runtime/registry.ts'
 import { validateDocument, type AppDocument } from '../schema/index.ts'
 import {
   addWidget,
   createEditorStore,
+  datasetAdded,
+  datasetRemoved,
+  datasetRenamed,
   documentReplaced,
   emptyDocument,
   slotBound,
@@ -232,5 +236,55 @@ describe('variable names', () => {
       'A variable called "magType" already exists.',
     )
     expect(variableNameProblem(document, 'depthBand')).toBeNull()
+  })
+})
+
+describe('dataset actions', () => {
+  const bank = { id: 'bank', source: { type: 'file' as const, fileId: 'f1', name: 'bank.csv' } }
+
+  it('adds a dataset, refuses a taken or empty id, and undoes', () => {
+    const store = createEditorStore(fixtureDocument())
+    store.dispatch(datasetAdded(bank))
+    store.dispatch(datasetAdded({ ...bank, source: { type: 'csv', url: '/other.csv' } }))
+    store.dispatch(datasetAdded({ ...bank, id: ' ' }))
+    expect(store.getState().document.datasets.map((dataset) => dataset.id)).toEqual([
+      'earthquakes',
+      'bank',
+    ])
+    expectValid(store.getState().document)
+    store.dispatch(undo())
+    expect(store.getState().document.datasets).toHaveLength(1)
+  })
+
+  it('renames a dataset and the widgets that read it, in one undo step', () => {
+    const store = createEditorStore(fixtureDocument())
+    store.dispatch(datasetRenamed({ from: 'earthquakes', to: 'quakes' }))
+    const { document } = store.getState()
+    expect(document.datasets[0]!.id).toBe('quakes')
+    expect(document.widgets.map((widget) => widget.props['dataset'])).toEqual(
+      fixtureDocument().widgets.map((widget) =>
+        widget.props['dataset'] === 'earthquakes' ? 'quakes' : widget.props['dataset'],
+      ),
+    )
+    expectValid(document)
+    store.dispatch(undo())
+    expect(store.getState().document).toEqual(fixtureDocument())
+  })
+
+  it('refuses to rename onto a taken or empty id', () => {
+    const store = createEditorStore(fixtureDocument())
+    store.dispatch(datasetAdded(bank))
+    const before = store.getState().document
+    store.dispatch(datasetRenamed({ from: 'earthquakes', to: 'bank' }))
+    store.dispatch(datasetRenamed({ from: 'earthquakes', to: '' }))
+    expect(store.getState().document).toBe(before)
+  })
+
+  it('removes an unused dataset but not one a widget reads', () => {
+    const store = createEditorStore(fixtureDocument())
+    store.dispatch(datasetAdded(bank))
+    store.dispatch(datasetRemoved('earthquakes'))
+    store.dispatch(datasetRemoved('bank'))
+    expect(store.getState().document.datasets.map((dataset) => dataset.id)).toEqual(['earthquakes'])
   })
 })
