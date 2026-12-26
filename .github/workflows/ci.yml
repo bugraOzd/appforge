@@ -29,3 +29,95 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npm run build
+      - run: npm run build:api
+      - run: npm run test:api
+
+  accounts:
+    name: API and browser tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      # Same credentials and port as postgres-test in compose.yaml
+      postgres:
+        image: postgres:18-alpine
+        env:
+          POSTGRES_USER: test
+          POSTGRES_PASSWORD: test
+        ports:
+          - 5433:5432
+        options: >-
+          --health-cmd "pg_isready -h 127.0.0.1 -U test"
+          --health-interval 2s
+          --health-timeout 3s
+          --health-retries 15
+      # Same ports as mailpit-test in compose.yaml
+      mailpit:
+        image: axllent/mailpit:v1.35
+        ports:
+          - 1026:1025
+          - 8026:8025
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - run: npm ci
+      - run: npm run db:generate
+      - run: npm run test:e2e
+      - run: npm run build:api
+      # Without --with-deps: the runner has the libraries.
+      - run: npx playwright install chromium
+      - run: npm run test:browser
+      - name: Run the browser tests again, against nginx with its Content-Security-Policy
+        run: |
+          docker build --target web-production --tag web-production .
+          npm run test:browser
+        env:
+          WEB_IMAGE: web-production
+          # The host, seen from a container
+          API_HOST: 172.17.0.1:3100
+
+  docker:
+    name: Docker Compose, development and production
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Start everything with one command
+        run: docker compose up --build --wait --wait-timeout 300
+      - name: Check the editor, the API behind it, and the mail catcher
+        run: |
+          curl --fail --silent --show-error --output /dev/null http://localhost:5173/
+          curl --fail --silent --show-error http://localhost:5173/api/health
+          curl --fail --silent --show-error --output /dev/null http://localhost:8025/readyz
+      - if: failure()
+        run: docker compose logs
+
+      # 172.17.0.1 is the host, seen from a container. No mail is sent here.
+      - name: Start the production images
+        run: |
+          docker run --detach --name production-db --publish 5434:5432 \
+            --env POSTGRES_USER=test --env POSTGRES_PASSWORD=test postgres:18-alpine
+          cat > .env.production <<EOF
+          WEB_ORIGIN=https://app.example.com
+          DATABASE_URL=postgresql://test:test@172.17.0.1:5434/test
+          JWT_ACCESS_SECRET=$(openssl rand -hex 32)
+          SMTP_HOST=smtp.example.com
+          SMTP_PORT=587
+          MAIL_FROM=no-reply@example.com
+          EOF
+          docker compose --profile migrate build
+          docker compose run --rm migrate
+          docker compose up --detach --wait --wait-timeout 120
+        env:
+          COMPOSE_FILE: compose.production.yaml
+      - name: Check the page and the API
+        run: |
+          curl --fail --silent --show-error --output /dev/null http://localhost:8080/login
+          curl --fail --silent --show-error http://localhost:8080/api/health
+      - if: failure()
+        run: docker compose --file compose.production.yaml logs
