@@ -15,6 +15,9 @@ Bugra is a full-stack engineer (TypeScript, Angular, .NET) building this as a po
 4. Adding a widget means adding one entry to `src/runtime/registry.ts`. The editor builds its palette and property panel from the registry.
 5. Derive TypeScript types from zod schemas with `z.infer`. Do not write duplicate types by hand.
 6. All `localStorage` access goes through try/catch and validates data with zod on read.
+7. The editor needs no account. It must open and work as a guest and while the API cannot be reached.
+8. `api` and `src/auth` come from AuthTemplate. Keep changes there small, keep their code style, and add each one to the list in `api/README.md`, so that later fixes can be brought over.
+9. Follow the security rules in `api/README.md` for every change to accounts or the API.
 
 ## How to work
 - Work one phase at a time, in the order given in `SPEC.md`. Say which phase you are starting and what "done" means for it before you write code.
@@ -31,16 +34,25 @@ Bugra is a full-stack engineer (TypeScript, Angular, .NET) building this as a po
 Keep this section in sync with `package.json`.
 
 ```
-npm run dev           # start the dev server
-npm run build         # type check (tsc -b) and production build
+npm run dev           # start the dev server, without accounts
+npm run dev:full      # editor with accounts, API, database and mail catcher (Docker), with live reload
+npm run build         # type check (tsc -b) and production build, without accounts
+npm run build:api     # production build of the API
 npm run preview       # serve the production build
 npm run server        # start the local GraphQL server (port 4000)
 npm test              # run tests once (Vitest)
 npm run test:watch    # run tests in watch mode
+npm run test:api      # unit tests of the API
+npm run test:e2e      # API over HTTP, against the test containers (see api/README.md)
+npm run test:browser  # editor and accounts in Chromium, against the test containers and the built API
 npm run lint          # ESLint
-npm run typecheck     # type check (tsc -b)
+npm run typecheck     # type check (tsc -b, and the API)
 npm run format        # format with Prettier
 npm run format:check  # check formatting (runs in CI)
+npm run db:generate   # create the Prisma client of the API (lint and typecheck do it too)
+npm run db:migrate -- --name <change>   # create and apply a database migration
+npm run db:deploy     # apply existing migrations
+npm run db:seed       # add roles, permissions and the first admin (needs build:api)
 npm run fetch-data    # refresh public/data/earthquakes.csv from USGS
 npm run bench         # measure the table with 50,000 rows in Chrome (needs Google Chrome)
 npm run record-demo   # record docs/demo.gif in Chrome (needs Google Chrome; ffmpeg for the GIF)

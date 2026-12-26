@@ -154,7 +154,9 @@ appforge/
     runtime/               renderer, registry, widgets, variable store
     data/                  dataset loaders (csv, later graphql)
     editor/                canvas, palette, property panel, history, persistence
-    app/                   shell: routing between editor and preview, sample app
+    auth/                  (phase 11) account pages and session, from AuthTemplate
+    app/                   shell: routing between editor and preview, sample app, accounts
+  e2e/                     (phase 11) browser tests
   .github/workflows/
 ```
 
