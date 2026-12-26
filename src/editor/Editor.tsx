@@ -9,7 +9,7 @@ import {
   SegmentedControl,
   Tooltip,
 } from '@blueprintjs/core'
-import { useRef, useState } from 'react'
+import { useRef, useState, type ReactNode } from 'react'
 import { ProblemList } from '../runtime/ProblemList.tsx'
 import { AppRuntime } from '../runtime/AppRuntime.tsx'
 import { Canvas } from './canvas/Canvas.tsx'
@@ -56,10 +56,17 @@ function isMode(value: string): value is EditorMode {
 interface EditorProps {
   /** Shown once at the top, e.g. when the autosaved app could not be opened. */
   startupNotice?: StartupNoticeData | null
+  onDismissNotice?: () => void
+  /** Shown at the end of the toolbar, in the build with accounts. */
+  accountMenu?: ReactNode
 }
 
 /** The editor: palette, canvas and property panel, or a preview of the app. */
-export function Editor({ startupNotice = null }: EditorProps) {
+export function Editor({
+  startupNotice = null,
+  onDismissNotice = () => {},
+  accountMenu,
+}: EditorProps) {
   const dispatch = useEditorDispatch()
   const mode = useEditorSelector((state) => state.editor.mode)
   const document = useEditorSelector((state) => state.document)
@@ -70,7 +77,6 @@ export function Editor({ startupNotice = null }: EditorProps) {
   const canRedo = useEditorSelector((state) => state.history.future.length > 0)
   useUndoShortcuts(mode === 'edit')
   useAutosave()
-  const [notice, setNotice] = useState(startupNotice)
 
   return (
     <div className="af-editor">
@@ -118,10 +124,11 @@ export function Editor({ startupNotice = null }: EditorProps) {
               value={mode}
               onValueChange={(value) => dispatch(modeChanged(isMode(value) ? value : 'edit'))}
             />
+            {accountMenu}
           </NavbarGroup>
         </Navbar>
       </header>
-      {notice ? <StartupNotice notice={notice} onDismiss={() => setNotice(null)} /> : null}
+      {startupNotice ? <StartupNotice notice={startupNotice} onDismiss={onDismissNotice} /> : null}
       {mode === 'edit' ? (
         <PaletteDragContext value={draggedTypeRef}>
           <main className="af-editor-body" aria-label="Editor">
