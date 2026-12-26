@@ -25,6 +25,8 @@ This file is the source of truth for scope, schema and phases. `CLAUDE.md` holds
 ### Out of the MVP
 User accounts, server-side storage, multi-page apps, custom widget authoring, real-time collaboration, theming.
 
+Accounts and server-side storage were added to the plan later, as phases 11 and 12. Both stay optional: the editor works without an account.
+
 ### Success criterion
 From an empty canvas, a new user can build a filter-driven earthquake explorer in under two minutes. A 90-second screen recording of this goes in the README.
 
@@ -132,6 +134,7 @@ Check the current stable version and documentation of every library at install t
 | CI and hosting | GitHub Actions, GitHub Pages | Set the Vite `base` for Pages |
 | Phase 5 | graphql-yoga (server), urql (client) | See phase 5 for the Pages caveat |
 | Phase 8 | pdfjs-dist, fflate | PDF text extraction (loaded lazily); zip container for `.xlsx` export |
+| Phase 11 | NestJS, Prisma, PostgreSQL (API), React Router (client) | From AuthTemplate, which already uses them. Docker Compose runs the API, the database and a mail catcher |
 
 Avoid adding dependencies beyond this table without a short written reason in the commit message.
 
@@ -145,6 +148,7 @@ appforge/
   public/data/earthquakes.csv
   scripts/fetch-sample-data.mjs
   server/                  (phase 5)
+  api/                     (phase 11) accounts and saved apps
   src/
     schema/                zod schema, types, migrate, validation
     runtime/               renderer, registry, widgets, variable store
@@ -248,6 +252,31 @@ Goal: clean messy datasets (such as a PDF-converted statement) without editing t
 - **Schema version 5: dataset cleanup rules** stored on the dataset (rules only, never rows): rename columns, force a column's type (`number`, `date` or `text`; cells that do not convert become empty and are counted), and exclude rows (a column is empty, or contains a text). Applied after parsing, so widgets and Data mode see the cleaned rows. Edited in the Datasets panel with a live preview.
 - **Map widget:** points from latitude and longitude columns, colour or size by a column, clicking a point writes `selectedRow`. The library (and map tiles, which need the network) is chosen with the maintainer at that step and added to section 7 with its reason.
 - **Done when:** the summary and payment rows of a synthetic statement can be excluded and its amount column forced to numbers without editing the file; the earthquake map shows points and drives the Detail panel.
+
+### Phase 11: Optional accounts
+Goal: people can create an account and log in, while everyone else uses the editor as before.
+- **Depends on** the React web app of [AuthTemplate](https://github.com/bugraOzd/auth-template) (its phase 11). It does not depend on phase 10 here.
+- The template's API moves into `api/` as an npm workspace. The frontend stays where it is. `api/README.md` records the template commit it came from, because later fixes in the template have to be brought over by hand.
+- The template's React auth pages move in: login, register, verify email, forgot and reset password, social login, profile. The admin pages stay out; the API keeps its routes for them.
+- **Rule: the editor needs no account.** It opens without a login, and still opens when the API cannot be reached. Going to the login page and back loses no work.
+- **Two builds.** The GitHub Pages demo is built without accounts: it shows no login and sends no request to an API. The full build is served from one origin together with the API, because the login cookies need that.
+- **Content security policy:** the template allows requests to its own origin only. The full build also allows `https:` addresses, because JSON, CSV and GraphQL datasets load from any site. Trade-off: a script that got into the page could send data anywhere. Scripts are still allowed from the app's own origin only.
+- **Tests:** the template's API tests run in CI here. Browser tests cover register, verify, login and logout, the editor without an account, and the editor while the API is down.
+- **Done when:** one command starts the editor, API, database and mail catcher; a new user can register, verify and log in; the Pages build works as before and calls no API; the production images serve the full build with its policy, and URL datasets and PDF conversion work there.
+
+### Phase 12: Saved apps
+Goal: a logged-in user keeps several apps in their account and opens them on another computer.
+- **API:** a `SavedApp` table (owner, name, document, revision, created and updated times) and routes to list, create, read, rename, update and delete. Every query is limited to the logged-in user. Another user's app answers 404, the same as one that does not exist.
+- The API checks a document against `src/schema` and refuses one that is not an app document. Apps that are still incomplete can be saved. Limits: 256 KB per document and 100 apps per user.
+- **Saving:** "Save to account" turns the current work into a saved app. After that, changes are saved online a few seconds after the last one, and the status in the toolbar says where the work is saved. While the API cannot be reached, changes stay in the browser and are sent later.
+- **Two tabs or computers:** each update names the revision it is based on. If the stored one is newer, the API answers 409 and the user chooses which version to keep. Nothing is overwritten silently.
+- **My apps:** a page to open, rename and delete saved apps. Logging in uploads nothing by itself.
+- **Rule: local files still stay in the browser.** Only the file's name and id are saved online. On another computer the app asks for the file again, as an imported document does today. The startup cleanup, which today deletes every file the open document does not use, must keep the files of the user's other saved apps.
+- **Shared computers:** logging out removes the local copy of account apps and their files, after a warning if something is not saved online yet. Work done without an account stays.
+- Dataset addresses are part of the document, so a key inside a URL would be stored on the server. The editor says so when saving to the account.
+- Out of scope: sharing apps with other users, public links and uploading dataset files.
+- **Tests:** a second user can neither read, change nor delete an app; size and number limits; an old revision is refused; stored apps of an older document version open through `migrate`.
+- **Done when:** a user can save two apps, open them in another browser, resolve a conflict between two tabs, and log out without leaving account apps behind.
 
 ## 10. Quality bar
 
