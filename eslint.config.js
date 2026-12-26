@@ -7,9 +7,10 @@ import globals from 'globals'
 import tseslint from 'typescript-eslint'
 
 export default defineConfig([
-  globalIgnores(['dist', 'coverage']),
+  globalIgnores(['**/dist', '**/coverage', 'test-results', 'e2e/.demo', 'api/src/generated']),
   {
     files: ['**/*.{ts,tsx}'],
+    ignores: ['api/**'],
     extends: [
       js.configs.recommended,
       tseslint.configs.recommended,
@@ -35,6 +36,8 @@ export default defineConfig([
                 '**/runtime/**',
                 '**/data/**',
                 '**/app/**',
+                '**/auth/**',
+                '**/auth',
                 'react',
                 'react-*',
               ],
@@ -54,8 +57,9 @@ export default defineConfig([
         {
           patterns: [
             {
-              group: ['**/editor/**', '**/app/**'],
-              message: 'The runtime and data layer must not import the editor or the app shell.',
+              group: ['**/editor/**', '**/app/**', '**/auth/**', '**/auth'],
+              message:
+                'The runtime and data layer must not import the editor, the accounts or the app shell.',
             },
           ],
         },
@@ -70,9 +74,9 @@ export default defineConfig([
         {
           patterns: [
             {
-              group: ['**/app/**'],
+              group: ['**/app/**', '**/auth/**', '**/auth'],
               message:
-                'The editor must not import the app shell; the shell passes in what it needs.',
+                'The editor must not import the app shell or the accounts; the shell passes in what it needs.',
             },
           ],
         },
@@ -97,6 +101,33 @@ export default defineConfig([
             },
           ],
         },
+      ],
+    },
+  },
+  // The API comes from AuthTemplate and keeps the template's stricter rules.
+  {
+    files: ['api/**/*.ts'],
+    extends: [js.configs.recommended, tseslint.configs.strictTypeChecked],
+    languageOptions: {
+      parserOptions: { projectService: true, tsconfigRootDir: import.meta.dirname },
+    },
+    rules: {
+      // Nest modules are often empty decorated classes.
+      '@typescript-eslint/no-extraneous-class': ['error', { allowWithDecorator: true }],
+    },
+  },
+  {
+    files: ['api/**/*.ts'],
+    // Outside the app itself, only the Prisma CLI config and the e2e setup read the environment.
+    ignores: [
+      'api/src/config/config.module.ts',
+      'api/prisma.config.ts',
+      'api/test/global-setup.ts',
+    ],
+    rules: {
+      'no-restricted-properties': [
+        'error',
+        { object: 'process', property: 'env', message: 'Inject APP_CONFIG instead.' },
       ],
     },
   },

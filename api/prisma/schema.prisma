@@ -1,0 +1,145 @@
+generator client {
+  provider            = "prisma-client"
+  output              = "../src/generated/prisma"
+  moduleFormat        = "esm"
+  importFileExtension = "js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model User {
+  id                    String    @id @default(uuid()) @db.Uuid
+  /// Always stored lowercased.
+  email                 String    @unique
+  emailVerifiedAt       DateTime? @db.Timestamptz(3)
+  /// argon2id. Null for accounts that only use social login.
+  passwordHash          String?
+  displayName           String
+  isActive              Boolean   @default(true)
+  /// Last time the owner was told that someone tried to register this email again.
+  accountExistsMailedAt DateTime? @db.Timestamptz(3)
+  createdAt             DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt             DateTime  @updatedAt @db.Timestamptz(3)
+
+  roles         UserRole[]
+  oauthAccounts OAuthAccount[]
+  refreshTokens RefreshToken[]
+  emailTokens   EmailToken[]
+  auditLogs     AuditLog[]
+}
+
+model Role {
+  id          String  @id @default(uuid()) @db.Uuid
+  name        String  @unique
+  description String?
+
+  permissions RolePermission[]
+  users       UserRole[]
+}
+
+model Permission {
+  id  String @id @default(uuid()) @db.Uuid
+  /// `resource:action`, for example `users:read`.
+  key String @unique
+
+  roles RolePermission[]
+}
+
+model RolePermission {
+  roleId       String @db.Uuid
+  permissionId String @db.Uuid
+
+  role       Role       @relation(fields: [roleId], references: [id], onDelete: Cascade)
+  permission Permission @relation(fields: [permissionId], references: [id], onDelete: Cascade)
+
+  @@id([roleId, permissionId])
+  @@index([permissionId])
+}
+
+model UserRole {
+  userId String @db.Uuid
+  roleId String @db.Uuid
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+  // A role that is still assigned cannot be deleted by accident.
+  role Role @relation(fields: [roleId], references: [id], onDelete: Restrict)
+
+  @@id([userId, roleId])
+  @@index([roleId])
+}
+
+model OAuthAccount {
+  id                String @id @default(uuid()) @db.Uuid
+  userId            String @db.Uuid
+  provider          String
+  /// The provider's permanent account id, never an email.
+  providerAccountId String
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+  // One account per provider, so that unlinking a provider is unambiguous.
+  @@unique([userId, provider])
+}
+
+model RefreshToken {
+  id           String    @id @default(uuid()) @db.Uuid
+  userId       String    @db.Uuid
+  /// All tokens that descend from one login share a family.
+  familyId     String    @db.Uuid
+  /// SHA-256 of the token. The token itself is never stored.
+  tokenHash    String    @unique
+  expiresAt    DateTime  @db.Timestamptz(3)
+  revokedAt    DateTime? @db.Timestamptz(3)
+  /// Set when the token was rotated. Seeing such a token again means reuse.
+  replacedById String?   @unique @db.Uuid
+  userAgent    String?
+  ip           String?
+  createdAt    DateTime  @default(now()) @db.Timestamptz(3)
+
+  user       User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  replacedBy RefreshToken? @relation("Rotation", fields: [replacedById], references: [id], onDelete: SetNull)
+  replaces   RefreshToken? @relation("Rotation")
+
+  @@index([userId])
+  @@index([familyId])
+}
+
+enum EmailTokenType {
+  VERIFY
+  RESET
+}
+
+model EmailToken {
+  id        String         @id @default(uuid()) @db.Uuid
+  userId    String         @db.Uuid
+  type      EmailTokenType
+  /// SHA-256 of the token. The token itself is never stored.
+  tokenHash String         @unique
+  expiresAt DateTime       @db.Timestamptz(3)
+  usedAt    DateTime?      @db.Timestamptz(3)
+  createdAt DateTime       @default(now()) @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model AuditLog {
+  id        String   @id @default(uuid()) @db.Uuid
+  userId    String?  @db.Uuid
+  event     String
+  ip        String?
+  userAgent String?
+  /// Never contains secrets, tokens or full emails.
+  metadata  Json?
+  createdAt DateTime @default(now()) @db.Timestamptz(3)
+
+  // Audit rows outlive the account they describe.
+  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([userId])
+  @@index([createdAt])
+}

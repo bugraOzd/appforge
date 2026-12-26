@@ -1,5 +1,8 @@
 dist
 coverage
+test-results
+e2e/.demo
+api/src/generated
 node_modules
 package-lock.json
 public/data

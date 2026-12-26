@@ -8,11 +8,17 @@ node_modules
 dist
 dist-ssr
 coverage
+*.tsbuildinfo
+test-results
+e2e/.demo
+# Prisma client, created by npm run db:generate
+api/src/generated
 *.local
 
 # Environment files (never commit secrets)
 .env
 .env.*
+!.env.example
 
 # Editor directories and files
 .vscode/*
