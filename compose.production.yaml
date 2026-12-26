@@ -1,0 +1,51 @@
+# The app with accounts on one server, see api/README.md. Needs a PostgreSQL database, a mail server, and a
+# proxy that ends TLS in front of `web`.
+#
+#   docker compose -f compose.production.yaml build
+#   docker compose -f compose.production.yaml run --rm migrate
+#   docker compose -f compose.production.yaml up --detach --wait
+name: appforge-production
+
+services:
+  # Applies new migrations, then adds missing roles, permissions and the first admin.
+  migrate:
+    build:
+      context: .
+      target: migrate
+    profiles: [migrate]
+    env_file: .env.production
+    environment: &api-environment
+      NODE_ENV: production
+      PORT: 3000
+      # The TLS proxy and the nginx in `web` each add one address to X-Forwarded-For.
+      TRUST_PROXY_HOPS: ${TRUST_PROXY_HOPS:-2}
+
+  api:
+    build:
+      context: .
+      target: api-production
+    env_file: .env.production
+    environment: *api-environment
+    restart: unless-stopped
+    healthcheck:
+      test: ['CMD', 'wget', '-q', '-O', '/dev/null', 'http://127.0.0.1:3000/api/health']
+      interval: 10s
+      timeout: 3s
+      retries: 3
+      start_period: 30s
+
+  web:
+    build:
+      context: .
+      target: web-production
+    ports:
+      - 127.0.0.1:${WEB_PORT:-8080}:8080
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: ['CMD', 'wget', '-q', '-O', '/dev/null', 'http://127.0.0.1:8080/']
+      interval: 10s
+      timeout: 3s
+      retries: 3
