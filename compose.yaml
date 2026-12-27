@@ -1,0 +1,120 @@
+# The app with accounts, for development: `docker compose up --wait` starts the editor, the API, its
+# database and a mail catcher. Works without a .env file; .env.example has the defaults. Ports are published on 127.0.0.1 only. For production, see
+# compose.production.yaml.
+name: appforge
+
+services:
+  postgres:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-app}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-change-me}
+      POSTGRES_DB: ${POSTGRES_DB:-app}
+    ports:
+      - 127.0.0.1:${POSTGRES_PORT:-5432}:5432
+    volumes:
+      - postgres-data:/var/lib/postgresql
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -h 127.0.0.1 -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"']
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  # For `npm run test:e2e` and `npm run test:browser` only. Keeps its data in memory and does not start with the other services.
+  postgres-test:
+    image: postgres:18-alpine
+    profiles: [test]
+    environment:
+      POSTGRES_USER: test
+      POSTGRES_PASSWORD: test
+    ports:
+      - 127.0.0.1:5433:5432
+    tmpfs:
+      - /var/lib/postgresql
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -h 127.0.0.1 -U test']
+      interval: 2s
+      timeout: 3s
+      retries: 15
+
+  # For the tests only, like postgres-test.
+  mailpit-test:
+    image: axllent/mailpit:v1.35
+    profiles: [test]
+    ports:
+      - 127.0.0.1:1026:1025
+      - 127.0.0.1:8026:8025
+
+  mailpit:
+    image: axllent/mailpit:v1.35
+    ports:
+      - 127.0.0.1:1025:1025
+      - 127.0.0.1:8025:8025
+
+  api:
+    build:
+      context: .
+      target: api
+    env_file:
+      - .env.example
+      - path: .env
+        required: false
+    environment:
+      PORT: 3000
+      DATABASE_URL: postgresql://${POSTGRES_USER:-app}:${POSTGRES_PASSWORD:-change-me}@postgres:5432/${POSTGRES_DB:-app}
+      SMTP_HOST: mailpit
+      SMTP_PORT: 1025
+    ports:
+      - 127.0.0.1:${PORT:-3000}:3000
+    depends_on:
+      postgres:
+        condition: service_healthy
+      mailpit:
+        condition: service_started
+    healthcheck:
+      test: ['CMD', 'wget', '-q', '-O', '/dev/null', 'http://127.0.0.1:3000/api/health']
+      interval: 5s
+      timeout: 3s
+      retries: 12
+      # The first start also creates the tables and builds the API.
+      start_period: 120s
+    develop:
+      watch:
+        - action: sync
+          path: api/src
+          target: /repo/api/src
+        - action: rebuild
+          path: api/prisma
+        - action: rebuild
+          path: package-lock.json
+
+  web:
+    build:
+      context: .
+      target: web
+    environment:
+      API_PROXY_TARGET: http://api:3000
+    ports:
+      - 127.0.0.1:5173:5173
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: ['CMD', 'wget', '-q', '-O', '/dev/null', 'http://127.0.0.1:5173/']
+      interval: 5s
+      timeout: 3s
+      retries: 12
+      start_period: 30s
+    develop:
+      watch:
+        - action: sync
+          path: src
+          target: /repo/src
+        - action: sync
+          path: public
+          target: /repo/public
+        - action: rebuild
+          path: package-lock.json
+
+volumes:
+  postgres-data:

@@ -1,0 +1,78 @@
+/*
+ * The look of the account pages. Everything is inside `.auth` or an `af-account-` class, so the
+ * editor looks the same with and without accounts.
+ *
+ * `.auth` holds the variables that src/auth/auth.css reads, with Blueprint's colors. The mails use
+ * the same ones, in light and dark (api/src/mail/mail-theme.ts). The editor has no dark mode, so
+ * the pages have none either.
+ */
+.auth {
+  color-scheme: light;
+
+  --text: light-dark(#1c2127, #f6f7f9);
+  --muted: light-dark(#5f6b7c, #abb3bf);
+  --background: light-dark(#ffffff, #1c2127);
+  --raised: light-dark(#f6f7f9, #252a31);
+  --border: light-dark(#738091, #738091);
+  --line: light-dark(#dce0e5, #383e47);
+  --accent: light-dark(#2d72d2, #8abbff);
+  --on-accent: light-dark(#ffffff, #111418);
+  --error: light-dark(#ac2f33, #fa999c);
+  --font: var(--bp-typography-family-default);
+  --font-heading: var(--font);
+
+  /* auth.css counts on the browser's own space between paragraphs, which Blueprint removes. */
+  :where(p) {
+    margin-block: 1em;
+  }
+}
+
+.af-account-frame {
+  min-height: 100vh;
+  background: #f6f7f9;
+}
+
+.af-account-header {
+  display: flex;
+  align-items: center;
+  height: 50px;
+  padding: 0 16px;
+  background: #fff;
+  box-shadow: 0 0 0 1px rgb(17 20 24 / 10%);
+}
+
+.af-account-back {
+  margin-right: auto;
+}
+
+.af-account-main {
+  padding: 32px 16px;
+}
+
+/* The focus moves here on each page. An outline around all of it would not help. */
+.af-account-main:focus {
+  outline: none;
+}
+
+.af-account-main > .auth {
+  padding: 32px 24px;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+}
+
+.af-account-button {
+  margin-left: 8px;
+}
+
+.af-account-name {
+  display: block;
+  overflow: hidden;
+  max-width: 120px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.af-account-error {
+  color: #ac2f33;
+  font-size: 0.8125rem;
+}

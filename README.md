@@ -31,7 +31,7 @@ The recording above is scripted, not a person using the app: `npm run record-dem
 - **Document** (`src/schema`): a versioned zod schema with `migrate` (which upgrades version 1 to 3 documents to the current version 4) and validation that reports every structural and reference error (dangling datasets, variables and layout entries, duplicate ids, unknown slots, slot and variable type mismatches, filters whose variable does not fit their operator) as a plain-language sentence naming the widget it is about.
 - **Data** (`src/data`): CSV files and JSON at a URL, CSV files uploaded or pasted into the browser (or converted from a PDF, see [Converting a PDF](#converting-a-pdf)), and GraphQL endpoints (through urql), all behind one loader interface. The runtime does not know which one a dataset uses. A local GraphQL server in `server/` (graphql-yoga) serves the same earthquake data; see [GraphQL source](#graphql-source-local-only).
 
-Work is saved only in the current browser; there are no accounts and no server-side storage. See [`SPEC.md`](SPEC.md) for the full scope and the phase plan.
+Work is saved only in the current browser. A build with [accounts](#accounts-optional) has registration and login, but saves nothing online yet. See [`SPEC.md`](SPEC.md) for the full scope and the phase plan.
 
 ## Architecture
 
@@ -95,21 +95,42 @@ npm install
 npm run dev
 ```
 
-| Command                | What it does                                                           |
-| ---------------------- | ---------------------------------------------------------------------- |
-| `npm run dev`          | Start the Vite dev server                                              |
-| `npm run build`        | Type-check and build for production into `dist/`                       |
-| `npm run preview`      | Serve the production build locally                                     |
-| `npm run server`       | Start the local GraphQL server (port 4000)                             |
-| `npm test`             | Run the tests once (Vitest)                                            |
-| `npm run test:watch`   | Run the tests in watch mode                                            |
-| `npm run lint`         | Lint with ESLint                                                       |
-| `npm run typecheck`    | Type-check with TypeScript                                             |
-| `npm run format`       | Format with Prettier                                                   |
-| `npm run format:check` | Check formatting without writing                                       |
-| `npm run fetch-data`   | Refresh the sample earthquake snapshot from USGS                       |
-| `npm run bench`        | Measure the table with 50,000 rows in Chrome                           |
-| `npm run record-demo`  | Record `docs/demo.gif` in Chrome (needs Google Chrome; ffmpeg for GIF) |
+| Command                | What it does                                                                         |
+| ---------------------- | ------------------------------------------------------------------------------------ |
+| `npm run dev`          | Start the Vite dev server, without accounts                                          |
+| `npm run dev:full`     | Start the editor with accounts, the API and its database (Docker)                    |
+| `npm run build`        | Type-check and build for production into `dist/`                                     |
+| `npm run preview`      | Serve the production build locally                                                   |
+| `npm run server`       | Start the local GraphQL server (port 4000)                                           |
+| `npm test`             | Run the tests once (Vitest)                                                          |
+| `npm run test:watch`   | Run the tests in watch mode                                                          |
+| `npm run lint`         | Lint with ESLint                                                                     |
+| `npm run typecheck`    | Type-check with TypeScript                                                           |
+| `npm run test:browser` | Browser tests of the editor and accounts; see [`api/README.md`](api/README.md#tests) |
+| `npm run format`       | Format with Prettier                                                                 |
+| `npm run format:check` | Check formatting without writing                                                     |
+| `npm run fetch-data`   | Refresh the sample earthquake snapshot from USGS                                     |
+| `npm run bench`        | Measure the table with 50,000 rows in Chrome                                         |
+| `npm run record-demo`  | Record `docs/demo.gif` in Chrome (needs Google Chrome; ffmpeg for GIF)               |
+
+## Accounts (optional)
+
+With Docker, one command starts the editor with accounts, its API, a PostgreSQL database and a mail catcher:
+
+```sh
+docker compose up --wait
+```
+
+Then open <http://localhost:5173>, choose **Log in** and create an account. The mail with the link arrives at <http://localhost:8025>.
+
+- **The editor needs no account.** It opens and works as before for guests, and also while the API cannot be reached. Going to the login page and back keeps the open app, its undo history and unsaved changes.
+- **An account does not save apps yet.** Work stays in the current browser, logged in or not. Saving apps online is phase 12 of [`SPEC.md`](SPEC.md).
+- **Your files still stay in your browser.** The API has no route that takes them.
+- **Two builds.** `npm run dev` and `npm run build` make the app without accounts, which is also the live demo: the code for accounts is not part of it, and it calls no API. Setting `VITE_ACCOUNTS=true` adds them, as the Docker images do.
+- **One origin.** The build with accounts has to be served from the same address as the API, at the root of that address, because of the login cookies. There are production images for this. They allow datasets from `https:` addresses only. [`api/README.md`](api/README.md#production-images) explains their Content-Security-Policy and its trade-off.
+- **Not tried yet:** login with real Google and GitHub keys, and running the production images on a public server.
+
+The API and the account pages come from [AuthTemplate](https://github.com/bugraOzd/auth-template), another project of mine. [`api/README.md`](api/README.md) says which version, what was changed, and how to run the tests.
 
 ## How to add a widget
 

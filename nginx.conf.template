@@ -1,0 +1,66 @@
+# Serves the built web app and passes /api on to the API, so both share one origin. Expects a proxy
+# in front that ends TLS. The entrypoint of the image fills in the variables in capital letters.
+
+resolver ${NGINX_LOCAL_RESOLVERS} valid=10s;
+
+upstream api {
+  zone api 64k;
+  # Looks the name up again, because a new API container can have a new address.
+  server ${API_HOST} resolve;
+}
+
+# The query of a login callback contains a code, so no query is logged.
+map $request_uri $path_only {
+  ~^(?<path>[^?]*) $path;
+}
+log_format without_query '$remote_addr [$time_iso8601] "$request_method $path_only" $status $body_bytes_sent';
+
+server {
+  listen 8080;
+  root /usr/share/nginx/html;
+  server_tokens off;
+  access_log /dev/stdout without_query;
+
+  # Scripts, workers and styles only come from this origin.
+  #
+  # connect-src allows every https address, unlike the policy of AuthTemplate, because people load
+  # CSV, JSON and GraphQL datasets from any site. The price: a script that got into the page could
+  # send data anywhere. script-src is what keeps such a script out, so do not loosen it.
+  add_header Content-Security-Policy "default-src 'none'; script-src 'self'; worker-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self' https:; base-uri 'self'; form-action 'self'; frame-ancestors 'none'" always;
+  add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;
+  add_header X-Content-Type-Options nosniff always;
+  add_header X-Frame-Options DENY always;
+  add_header Referrer-Policy no-referrer always;
+  add_header Cross-Origin-Opener-Policy same-origin always;
+  add_header Cross-Origin-Resource-Policy same-origin always;
+  add_header_inherit merge;
+
+  location / {
+    try_files $uri /index.html;
+    add_header Cache-Control no-cache always;
+  }
+
+  # The build puts a hash of the content into these names.
+  location /assets/ {
+    # nginx does not know .mjs, the ending of the pdf.js worker, and browsers run no script of an
+    # unknown type.
+    location ~ \.mjs$ {
+      types { }
+      default_type application/javascript;
+    }
+    gzip on;
+    gzip_types text/css application/javascript;
+    add_header Cache-Control "public, max-age=31536000, immutable";
+  }
+
+  location /api/ {
+    # The API sends its own headers.
+    add_header_inherit off;
+    # Messages about a failed request would contain its query. The access log still shows the 502.
+    error_log /dev/stderr crit;
+    proxy_pass http://api;
+    proxy_connect_timeout 5s;
+    proxy_set_header Host $host;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+  }
+}

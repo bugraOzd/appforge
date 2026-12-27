@@ -1,0 +1,10 @@
+.git
+**/node_modules
+**/dist
+**/coverage
+api/src/generated
+e2e
+test-results
+docs
+**/.env
+**/.env.*
